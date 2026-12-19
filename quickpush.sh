@@ -1,44 +1,36 @@
-# #!/bin/bash
-# # save as: quickpush.sh (place at repo root or somewhere in PATH)
-
-# set -e  # stop on first error
-
-# # Use passed message, or default to a timestamped one
-# MSG=${1:-"update: $(date '+%Y-%m-%d %H:%M')"}
-
-# git add .
-# git commit -m "$MSG"
-# git push
-
-# echo "✅ Pushed with message: $MSG"
-
-
 #!/bin/bash
+# Stage everything, commit, and push to the branch you are currently on.
+#
+#   ./quickpush.sh "Add login endpoint"   # with a message
+#   ./quickpush.sh                        # timestamped message
 
-set -e  # Stop on first error
+set -e # stop on the first error
 
-# Get current branch
+BRANCH=$(git branch --show-current)
 
-# BRANCH=$(git branch --show-current)
+if [ -z "$BRANCH" ]; then
+  echo "❌ Not on a branch (detached HEAD). Switch to a branch first."
+  exit 1
+fi
 
-# # Prevent accidental pushes directly to main
-
-# if [ "$BRANCH" = "main" ]; then
-# echo "❌ ERROR: You are currently on the main branch!"
-# echo "Switch to develop before pushing changes."
-# exit 1
-# fi
-
-# Use passed message, or default to a timestamped one
+# main only changes through pull requests.
+if [ "$BRANCH" = "main" ]; then
+  echo "❌ You are on main. Switch to a feature branch before pushing."
+  exit 1
+fi
 
 MSG=${1:-"update: $(date '+%Y-%m-%d %H:%M')"}
 
-echo "📂 Current branch: $BRANCH"
+git add -A
 
-git add .
-git commit -m "$MSG"
-git push
+if git diff --cached --quiet; then
+  echo "ℹ️  Nothing new to commit. Pushing existing commits on $BRANCH."
+  MSG="(no new commit)"
+else
+  git commit -m "$MSG"
+fi
 
-echo "✅ Pushed to $BRANCH with message: $MSG"
+# -u links the local branch to origin the first time, so new branches work too.
+git push -u origin "$BRANCH"
 
-
+echo "✅ Pushed to $BRANCH: $MSG"
