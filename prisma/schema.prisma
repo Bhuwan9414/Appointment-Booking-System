@@ -6,3 +6,116 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+// Rules Prisma cannot express (exclusion constraint, CHECK constraints) are
+// added by hand in the migration SQL. See prisma/migrations/*_init/migration.sql.
+
+enum AppointmentStatus {
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+
+  @@map("appointment_status")
+}
+
+// The account that signs in. Exactly one business per owner.
+model Owner {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique // must be stored lowercase and trimmed (CHECK in migration)
+  passwordHash String    @map("password_hash")
+  name         String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  business     Business?
+
+  @@map("owners")
+}
+
+// The public profile customers book with, at /book/<slug>.
+model Business {
+  id           String         @id @default(uuid()) @db.Uuid
+  ownerId      String         @unique @map("owner_id") @db.Uuid // unique = one business per owner
+  name         String
+  slug         String         @unique // e.g. "priya-salon" (format CHECK in migration)
+  timeZone     String         @map("time_zone") // IANA name, e.g. "Asia/Kolkata"
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  owner        Owner          @relation(fields: [ownerId], references: [id])
+  services     Service[]
+  workingHours WorkingHours[]
+  timeOff      TimeOff[]
+  appointments Appointment[]
+
+  @@map("businesses")
+}
+
+// Something customers can book. Deactivated instead of deleted, because
+// appointments keep pointing at it.
+model Service {
+  id              String        @id @default(uuid()) @db.Uuid
+  businessId      String        @map("business_id") @db.Uuid
+  name            String
+  durationMinutes Int           @map("duration_minutes")
+  isActive        Boolean       @default(true) @map("is_active")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  business        Business      @relation(fields: [businessId], references: [id])
+  appointments    Appointment[]
+
+  // Lets an appointment reference (service, business) together, so the
+  // database guarantees the service belongs to the appointment's business.
+  @@unique([id, businessId])
+  @@index([businessId])
+  @@map("services")
+}
+
+// Opening hours for one weekday, in the business's local time.
+// No row for a weekday = closed that day.
+model WorkingHours {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  weekday         Int // 0 = Sunday ... 6 = Saturday (same as JS Date.getDay())
+  opensAtMinutes  Int      @map("opens_at_minutes") // minutes since midnight: 540 = 09:00
+  closesAtMinutes Int      @map("closes_at_minutes") // 1080 = 18:00
+  business        Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, weekday]) // one block per day
+  @@map("working_hours")
+}
+
+// A whole day the business is closed (holiday, leave), as a local calendar date.
+model TimeOff {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  date       DateTime @db.Date
+  reason     String?
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, date])
+  @@map("time_off")
+}
+
+// One booking. startsAt/endsAt are exact moments (UTC). endsAt is saved at
+// booking time so later changes to the service's duration don't affect it.
+model Appointment {
+  id             String            @id @default(uuid()) @db.Uuid
+  businessId     String            @map("business_id") @db.Uuid
+  serviceId      String            @map("service_id") @db.Uuid
+  customerName   String            @map("customer_name")
+  customerEmail  String            @map("customer_email")
+  customerPhone  String?           @map("customer_phone")
+  startsAt       DateTime          @map("starts_at") @db.Timestamptz(3)
+  endsAt         DateTime          @map("ends_at") @db.Timestamptz(3)
+  status         AppointmentStatus @default(CONFIRMED)
+  idempotencyKey String            @map("idempotency_key") @db.Uuid
+  cancelledAt    DateTime?         @map("cancelled_at") @db.Timestamptz(3)
+  completedAt    DateTime?         @map("completed_at") @db.Timestamptz(3)
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  business       Business          @relation(fields: [businessId], references: [id])
+  service        Service           @relation(fields: [serviceId, businessId], references: [id, businessId])
+
+  @@unique([businessId, idempotencyKey]) // a retried request finds the existing booking
+  @@index([businessId, startsAt]) // "appointments for this business on this day"
+  @@map("appointments")
+}
