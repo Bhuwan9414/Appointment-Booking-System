@@ -1,10 +1,10 @@
 import { Router } from "express";
+import { authRoutes } from "../modules/auth/auth.routes.js";
 
 /**
  * Every feature module's routes are connected here, so app.ts only mounts
- * this one router. Add one line per module as it is built, for example:
- *
- *   router.use("/auth", authRoutes);
- *   router.use("/businesses", businessRoutes);
+ * this one router. Add one line per module as it is built.
  */
 export const router = Router();
+
+router.use("/auth", authRoutes);

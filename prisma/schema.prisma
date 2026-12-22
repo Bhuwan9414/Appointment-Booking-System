@@ -20,15 +20,32 @@ enum AppointmentStatus {
 
 // The account that signs in. Exactly one business per owner.
 model Owner {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique // must be stored lowercase and trimmed (CHECK in migration)
-  passwordHash String    @map("password_hash")
-  name         String
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  business     Business?
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique // must be stored lowercase and trimmed (CHECK in migration)
+  passwordHash  String         @map("password_hash")
+  name          String
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  business      Business?
+  refreshTokens RefreshToken[]
 
   @@map("owners")
+}
+
+// One login session. Only a hash of the token is stored, so a database leak
+// does not expose usable tokens. Each refresh marks the old row as revoked
+// and creates a new one (rotation).
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  ownerId   String    @map("owner_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") // SHA-256 of the token
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3) // set when used or logged out
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  owner     Owner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+  @@map("refresh_tokens")
 }
 
 // The public profile customers book with, at /book/<slug>.

@@ -1,3 +1,4 @@
+import cookieParser from "cookie-parser";
 import express from "express";
 import { errorHandler } from "./middleware/error.middleware.js";
 import { notFound } from "./middleware/notFound.middleware.js";
@@ -7,6 +8,7 @@ export const app = express();
 
 app.disable("x-powered-by");
 app.use(express.json());
+app.use(cookieParser()); // fills req.cookies
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
