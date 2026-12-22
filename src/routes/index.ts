@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { authRoutes } from "../modules/auth/auth.routes.js";
+import { businessRoutes } from "../modules/businesses/business.routes.js";
+import { serviceRoutes } from "../modules/services/service.routes.js";
 
 /**
  * Every feature module's routes are connected here, so app.ts only mounts
@@ -8,3 +10,5 @@ import { authRoutes } from "../modules/auth/auth.routes.js";
 export const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/businesses", businessRoutes);
+router.use("/businesses/me/services", serviceRoutes);
