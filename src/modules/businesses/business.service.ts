@@ -45,3 +45,4 @@ export async function updateBusiness(ownerId: string, input: UpdateBusinessInput
     throw error;
   }
 }
+
