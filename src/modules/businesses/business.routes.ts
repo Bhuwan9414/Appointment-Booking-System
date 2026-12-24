@@ -6,6 +6,7 @@ import { createBusinessSchema, updateBusinessSchema } from "./business.schema.js
 
 export const businessRoutes = Router();
 
+// All three methods use the owner ID from the access cookie to resolve /me.
 businessRoutes
   .route("/me")
   .all(requireAuth)

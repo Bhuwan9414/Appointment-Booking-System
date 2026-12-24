@@ -3,6 +3,7 @@ import { Prisma } from "../../generated/prisma/client.js";
 import { AppError } from "../../utils/AppError.js";
 import type { CreateBusinessInput, UpdateBusinessInput } from "./business.schema.js";
 
+// Use the same profile shape for every response and for lookups by other modules.
 const profileFields = { id: true, name: true, slug: true, timeZone: true } as const;
 
 export async function createBusiness(ownerId: string, input: CreateBusinessInput) {
@@ -12,7 +13,8 @@ export async function createBusiness(ownerId: string, input: CreateBusinessInput
       select: profileFields,
     });
   } catch (error) {
-    // The database enforces both unique constraints even if two creates arrive together.
+    // P2002 means the owner ID or slug is already in use. Check for an existing
+    // profile first to give the owner the most relevant conflict message.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       const existing = await prisma.business.findUnique({
         where: { ownerId },
@@ -25,6 +27,7 @@ export async function createBusiness(ownerId: string, input: CreateBusinessInput
   }
 }
 
+/** Finds the signed-in owner's business for profile, service, and schedule operations. */
 export async function getBusiness(ownerId: string) {
   const business = await prisma.business.findUnique({ where: { ownerId }, select: profileFields });
   if (!business) throw new AppError(404, "Business profile not found");
@@ -32,6 +35,7 @@ export async function getBusiness(ownerId: string) {
 }
 
 export async function updateBusiness(ownerId: string, input: UpdateBusinessInput) {
+  // Apply only the supplied settings. The original slug stays on the profile.
   const data: Prisma.BusinessUpdateInput = {};
   if (input.name !== undefined) data.name = input.name;
   if (input.timeZone !== undefined) data.timeZone = input.timeZone;
@@ -39,10 +43,10 @@ export async function updateBusiness(ownerId: string, input: UpdateBusinessInput
   try {
     return await prisma.business.update({ where: { ownerId }, data, select: profileFields });
   } catch (error) {
+    // Prisma reports P2025 when the update matches no business for this owner.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       throw new AppError(404, "Business profile not found");
     }
     throw error;
   }
 }
-

@@ -16,6 +16,7 @@ export async function createService(ownerId: string, input: CreateServiceInput) 
 
 export async function listServices(ownerId: string) {
   const business = await getBusiness(ownerId);
+  // Include inactive services so the owner can see and reactivate them.
   return prisma.service.findMany({
     where: { businessId: business.id },
     orderBy: [{ name: "asc" }, { id: "asc" }],
@@ -28,6 +29,7 @@ export async function updateService(ownerId: string, serviceId: string, input: U
   const data: Prisma.ServiceUpdateManyMutationInput = {};
   if (input.name !== undefined) data.name = input.name;
   if (input.durationMinutes !== undefined) data.durationMinutes = input.durationMinutes;
+  // Deactivation preserves the service record that existing appointments reference.
   if (input.isActive !== undefined) data.isActive = input.isActive;
 
   // Scope the write itself to the owner's business. A service ID alone never grants access.

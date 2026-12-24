@@ -24,7 +24,7 @@ const accessCookie: CookieOptions = {
   maxAge: ACCESS_TOKEN_MINUTES * 60 * 1000,
 };
 
-// Only sent to /api/auth (refresh and logout), not with every request.
+// Only requests under /api/auth receive this cookie. Refresh and logout use it.
 const refreshCookie: CookieOptions = {
   ...baseCookie,
   path: "/api/auth",

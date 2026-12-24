@@ -23,8 +23,7 @@ describe("the real app", () => {
   });
 });
 
-// No feature routes exist yet, so a small app with throwaway routes exercises
-// each kind of error the middleware handles.
+// Use a small app to trigger each kind of error independently of the feature routes.
 describe("error middleware", () => {
   const testApp = express();
   testApp.use(express.json());

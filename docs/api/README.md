@@ -31,6 +31,14 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 | GET | `{{baseUrl}}/api/businesses/me/services` | None | `access_token` | `200` |
 | PATCH | `{{baseUrl}}/api/businesses/me/services/{{serviceId}}` | Any of `name`, `durationMinutes`, `isActive` | `access_token` | `200` |
 
+| Availability method | Postman URL | Body | Cookie required | Success |
+| --- | --- | --- | --- | --- |
+| GET | `{{baseUrl}}/api/businesses/me/working-hours` | None | `access_token` | `200` |
+| PUT | `{{baseUrl}}/api/businesses/me/working-hours` | `workingHours` | `access_token` | `200` |
+| GET | `{{baseUrl}}/api/businesses/me/time-off` | None | `access_token` | `200` |
+| POST | `{{baseUrl}}/api/businesses/me/time-off` | `date`, optional `reason` | `access_token` | `201` |
+| DELETE | `{{baseUrl}}/api/businesses/me/time-off/{{timeOffId}}` | None | `access_token` | `204` |
+
 ### Health
 
 `GET {{baseUrl}}/health` returns `200 OK` with this body.
@@ -179,6 +187,57 @@ Send a partial update to `PATCH {{baseUrl}}/api/businesses/me/services/{{service
 The `200 OK` response contains the updated `service`. Send `{"isActive":true}` to reactivate it. Existing appointments keep their stored end times and service reference.
 
 All three endpoints require a valid access cookie (`401`) and an existing business profile (`404`). An invalid body or malformed service ID returns `400`. Updating an unknown service or one belonging to another business returns `404`.
+
+## Owner availability
+
+Log in as the business owner and create a business profile before using these endpoints. All times and dates are in the business's own time zone.
+
+### Set working hours
+
+Send the whole week to `PUT {{baseUrl}}/api/businesses/me/working-hours`. This replaces the previous schedule. A weekday that is left out is closed, and an empty list closes every day.
+
+```json
+{
+  "workingHours": [
+    { "weekday": 1, "opensAt": "09:00", "closesAt": "18:00" },
+    { "weekday": 2, "opensAt": "10:00", "closesAt": "16:30" }
+  ]
+}
+```
+
+- `weekday` runs from 0 (Sunday) to 6 (Saturday) and can appear only once.
+- Times use the 24-hour `HH:MM` format. Closing must be after opening. Use `24:00` to close at midnight.
+
+The `200 OK` response contains the saved `workingHours` sorted by weekday. `GET` on the same URL returns the same shape. Changing the hours does not affect existing appointments.
+
+### Add a day off
+
+Send this JSON to `POST {{baseUrl}}/api/businesses/me/time-off`. `reason` is optional, up to 200 characters.
+
+```json
+{ "date": "2027-01-26", "reason": "Republic Day" }
+```
+
+**This also cancels every confirmed appointment on that date that has not started yet.** Customers are not notified yet. The `201 Created` response says how many were cancelled.
+
+```json
+{
+  "timeOff": {
+    "id": "5b0f7c3e-54a5-4c55-9a0e-0a4f0f6c2b11",
+    "date": "2027-01-26",
+    "reason": "Republic Day"
+  },
+  "cancelledAppointments": 2
+}
+```
+
+A past date returns `400`. A date that is already marked returns `409`.
+
+### List or remove days off
+
+`GET {{baseUrl}}/api/businesses/me/time-off` returns a `timeOff` array sorted by date. `DELETE {{baseUrl}}/api/businesses/me/time-off/{{timeOffId}}` reopens the day and returns `204 No Content`. Appointments cancelled earlier stay cancelled.
+
+All five endpoints require a valid access cookie (`401`) and an existing business profile (`404`). An invalid body or malformed ID returns `400`. Removing an unknown day off or one belonging to another business returns `404`.
 
 ## Common errors
 

@@ -1,0 +1,44 @@
+import { z } from "zod";
+import { toMinutes } from "../../utils/time.js";
+
+const openingTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour time, such as 09:00");
+
+// "24:00" is allowed for closing, meaning the business stays open until midnight.
+const closingTime = z
+  .string()
+  .regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, "Use 24-hour time, such as 18:00");
+
+// Each weekday has one opening block. A block must end on the same day or at midnight.
+const workingDay = z
+  .strictObject({
+    weekday: z.int().min(0).max(6), // 0 = Sunday ... 6 = Saturday
+    opensAt: openingTime,
+    closesAt: closingTime,
+  })
+  .refine((day) => toMinutes(day.opensAt) < toMinutes(day.closesAt), {
+    message: "Closing time must be after opening time",
+    path: ["closesAt"],
+  });
+
+// A weekday that is left out is closed. An empty array closes the whole week.
+export const workingHoursSchema = z.strictObject({
+  workingHours: z
+    .array(workingDay)
+    .refine(
+      (days) => new Set(days.map((day) => day.weekday)).size === days.length,
+      "Each weekday can appear only once",
+    ),
+});
+
+// Accept a local calendar date. The service checks whether it is in the past for this business.
+export const createTimeOffSchema = z.strictObject({
+  date: z.iso.date("Use a date such as 2027-01-26"),
+  reason: z.string().trim().min(1).max(200).optional(),
+});
+
+export const timeOffParams = z.object({ timeOffId: z.uuid() });
+
+export type WorkingHoursInput = z.infer<typeof workingHoursSchema>;
+export type CreateTimeOffInput = z.infer<typeof createTimeOffSchema>;

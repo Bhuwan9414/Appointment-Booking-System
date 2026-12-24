@@ -11,8 +11,7 @@ export const REFRESH_TOKEN_DAYS = 7;
 // bcrypt work factor: each +1 doubles the time to hash (and to guess).
 const BCRYPT_ROUNDS = 10;
 
-// Compared against when the email does not exist, so a wrong email takes as
-// long as a wrong password and attackers cannot tell which emails exist.
+// Run a bcrypt comparison even when the email is unknown to reduce login timing differences.
 const DUMMY_HASH = "$2b$10$WSA9ApNgdGQIUrfQENrM5eewUd0QDMe8disyD8x2Rro3ndZlI0K4O";
 
 // The owner fields that are safe to send to the client (no password hash).
@@ -70,8 +69,8 @@ export async function refresh(refreshToken: string) {
   });
 
   if (count === 0) {
-    // The token was already used. Either a bug or someone copied it, so end
-    // every session of this owner to be safe.
+    // Reusing an old token revokes all stored refresh tokens for this owner.
+    // Access tokens already issued still expire on their own.
     await revokeAllSessions(stored.ownerId);
     throw new AppError(401, "Session expired, please log in again");
   }

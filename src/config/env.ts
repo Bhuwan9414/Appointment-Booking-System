@@ -11,4 +11,5 @@ const envSchema = z.object({
     .refine((secret) => !secret.startsWith("replace-me"), "Set a real JWT_SECRET in .env"),
 });
 
+// Fail at startup if required settings are missing or invalid.
 export const env = envSchema.parse(process.env);

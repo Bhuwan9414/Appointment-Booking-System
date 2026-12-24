@@ -3,9 +3,9 @@ import type { ZodType } from "zod";
 
 /**
  * Checks req.body against a Zod schema before the controller runs.
- * On success req.body is replaced with the parsed data (unknown fields are
- * dropped). On failure the ZodError goes to the error middleware, which
- * answers 400.
+ * On success req.body is replaced with the parsed data, including any
+ * trimming or other transformations. The schema decides how to handle
+ * unknown fields. On failure the error middleware responds with 400.
  *
  *   router.post("/register", validateBody(registerSchema), register);
  */
