@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import { env } from "../config/env.js";
 
-export const ACCESS_TOKEN_MINUTES = 15;
+export const ACCESS_TOKEN_MINUTES = 30;
 
 /** Creates a short-lived access token that identifies the owner. */
 export function signAccessToken(ownerId: string): string {

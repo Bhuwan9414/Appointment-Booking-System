@@ -14,8 +14,15 @@ enum AppointmentStatus {
   CONFIRMED
   COMPLETED
   CANCELLED
+  NO_SHOW
 
   @@map("appointment_status")
+}
+
+enum CancellationReason {
+  BUSINESS_CLOSED
+
+  @@map("cancellation_reason")
 }
 
 // The account that signs in. Exactly one business per owner.
@@ -115,22 +122,24 @@ model TimeOff {
 // One booking. startsAt/endsAt are exact moments (UTC). endsAt is saved at
 // booking time so later changes to the service's duration don't affect it.
 model Appointment {
-  id             String            @id @default(uuid()) @db.Uuid
-  businessId     String            @map("business_id") @db.Uuid
-  serviceId      String            @map("service_id") @db.Uuid
-  customerName   String            @map("customer_name")
-  customerEmail  String            @map("customer_email")
-  customerPhone  String?           @map("customer_phone")
-  startsAt       DateTime          @map("starts_at") @db.Timestamptz(3)
-  endsAt         DateTime          @map("ends_at") @db.Timestamptz(3)
-  status         AppointmentStatus @default(CONFIRMED)
-  idempotencyKey String            @map("idempotency_key") @db.Uuid
-  cancelledAt    DateTime?         @map("cancelled_at") @db.Timestamptz(3)
-  completedAt    DateTime?         @map("completed_at") @db.Timestamptz(3)
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
-  business       Business          @relation(fields: [businessId], references: [id])
-  service        Service           @relation(fields: [serviceId, businessId], references: [id, businessId])
+  id                 String              @id @default(uuid()) @db.Uuid
+  businessId         String              @map("business_id") @db.Uuid
+  serviceId          String              @map("service_id") @db.Uuid
+  customerName       String              @map("customer_name")
+  customerEmail      String              @map("customer_email")
+  customerPhone      String?             @map("customer_phone")
+  startsAt           DateTime            @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime            @map("ends_at") @db.Timestamptz(3)
+  status             AppointmentStatus   @default(CONFIRMED)
+  idempotencyKey     String              @map("idempotency_key") @db.Uuid
+  cancelledAt        DateTime?           @map("cancelled_at") @db.Timestamptz(3)
+  cancellationReason CancellationReason? @map("cancellation_reason")
+  noShowAt           DateTime?           @map("no_show_at") @db.Timestamptz(3)
+  completedAt        DateTime?           @map("completed_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  business           Business            @relation(fields: [businessId], references: [id])
+  service            Service             @relation(fields: [serviceId, businessId], references: [id, businessId])
 
   @@unique([businessId, idempotencyKey]) // a retried request finds the existing booking
   @@index([businessId, startsAt]) // "appointments for this business on this day"

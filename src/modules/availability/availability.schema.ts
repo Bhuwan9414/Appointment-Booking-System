@@ -33,9 +33,16 @@ export const workingHoursSchema = z.strictObject({
 });
 
 // Accept a local calendar date. The service checks whether it is in the past for this business.
-export const createTimeOffSchema = z.strictObject({
+export const reviewTimeOffSchema = z.strictObject({
   date: z.iso.date("Use a date such as 2027-01-26"),
+});
+
+export const createTimeOffSchema = reviewTimeOffSchema.extend({
   reason: z.string().trim().min(1).max(200).optional(),
+  cancelAppointmentIds: z
+    .array(z.uuid().toLowerCase())
+    .default([])
+    .refine((ids) => new Set(ids).size === ids.length, "Select each appointment only once"),
 });
 
 export const timeOffParams = z.object({ timeOffId: z.uuid() });

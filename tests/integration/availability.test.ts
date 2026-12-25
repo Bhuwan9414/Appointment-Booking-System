@@ -35,7 +35,7 @@ async function addAppointment(slug: string, customerName: string, startsAt: stri
     data: { businessId: business.id, name: "Haircut", durationMinutes: 30 },
   });
   const start = new Date(startsAt);
-  await prisma.appointment.create({
+  return prisma.appointment.create({
     data: {
       businessId: business.id,
       serviceId: service.id,
@@ -118,6 +118,107 @@ describe("working hours", () => {
       .expect(200);
     await owner.put(hoursPath).send({ workingHours }).expect(400);
     await owner.get(hoursPath).expect(200, { workingHours: [monday] });
+  });
+});
+
+// Keep the test near local midday regardless of when the suite runs.
+function middayZone() {
+  const offset = 12 - new Date().getUTCHours();
+  return offset > 0 ? `Etc/GMT-${offset}` : `Etc/GMT+${-offset}`;
+}
+
+const appointmentsPath = "/api/businesses/me/appointments";
+const hoursFromNow = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
+
+describe("appointment outcomes", () => {
+  test("review and cancel selected earlier bookings without blaming customers for a closure", async () => {
+    const zone = middayZone();
+    const owner = await createProfile("my-salon", zone);
+    const date = todayIn(zone);
+    const served = await addAppointment("my-salon", "served", hoursFromNow(-5));
+    const absent = await addAppointment("my-salon", "absent", hoursFromNow(-4));
+    const missed = await addAppointment("my-salon", "missed", hoursFromNow(-3));
+    const untouched = await addAppointment("my-salon", "untouched", hoursFromNow(-2));
+    const ongoing = await addAppointment("my-salon", "ongoing", hoursFromNow(-0.1));
+    await addAppointment("my-salon", "later", hoursFromNow(2));
+
+    await owner
+      .patch(`${appointmentsPath}/${served.id}/status`)
+      .send({ status: "COMPLETED" })
+      .expect(200);
+    await owner
+      .patch(`${appointmentsPath}/${absent.id}/status`)
+      .send({ status: "NO_SHOW" })
+      .expect(200);
+    await owner
+      .patch(`${appointmentsPath}/${ongoing.id}/status`)
+      .send({ status: "NO_SHOW" })
+      .expect(409);
+
+    const review = await owner.get(`${timeOffPath}/review`).query({ date }).expect(200);
+    expect(review.body.appointments).toMatchObject([
+      { id: missed.id },
+      { id: untouched.id },
+      { id: ongoing.id },
+    ]);
+    const saved = await owner
+      .post(timeOffPath)
+      .send({ date, cancelAppointmentIds: [missed.id, ongoing.id] })
+      .expect(201);
+    expect(saved.body.cancelledAppointments).toBe(3);
+    expect(await cancelledCustomers()).toEqual(["later", "missed", "ongoing"]);
+    expect(
+      await prisma.appointment.count({ where: { cancellationReason: "BUSINESS_CLOSED" } }),
+    ).toBe(3);
+    const find = (id: string) => prisma.appointment.findUniqueOrThrow({ where: { id } });
+    expect(await find(served.id)).toMatchObject({
+      status: "COMPLETED",
+      completedAt: expect.any(Date),
+    });
+    expect(await find(absent.id)).toMatchObject({
+      status: "NO_SHOW",
+      noShowAt: expect.any(Date),
+      cancelledAt: null,
+    });
+    expect((await find(untouched.id)).status).toBe("CONFIRMED");
+    await owner
+      .patch(`${appointmentsPath}/${missed.id}/status`)
+      .send({ status: "NO_SHOW" })
+      .expect(409);
+  });
+
+  test("another owner's booking and stale selections roll back the entire closure", async () => {
+    const zone = middayZone();
+    const owner = await createProfile("first-salon", zone);
+    await createProfile("other-salon", zone);
+    const date = todayIn(zone);
+    const mine = await addAppointment("first-salon", "mine", hoursFromNow(-2));
+    const other = await addAppointment("other-salon", "other", hoursFromNow(-2));
+    const url = `${appointmentsPath}/${other.id}/status`;
+    await request(app).patch(url).send({ status: "NO_SHOW" }).expect(401);
+    await owner.patch(url).send({ status: "NO_SHOW" }).expect(404);
+    await owner.patch(url).send({ status: "CANCELLED" }).expect(400);
+    await request(app).get(`${timeOffPath}/review`).query({ date }).expect(401);
+    const review = await owner.get(`${timeOffPath}/review`).query({ date }).expect(200);
+    expect(review.body.appointments).toMatchObject([{ id: mine.id }]);
+    await owner
+      .post(timeOffPath)
+      .send({ date, cancelAppointmentIds: [mine.id, other.id] })
+      .expect(409);
+    await owner
+      .post(timeOffPath)
+      .send({ date, cancelAppointmentIds: [mine.id, mine.id] })
+      .expect(400);
+    await owner
+      .patch(`${appointmentsPath}/${mine.id}/status`)
+      .send({ status: "COMPLETED" })
+      .expect(200);
+    await owner
+      .post(timeOffPath)
+      .send({ date, cancelAppointmentIds: [mine.id] })
+      .expect(409);
+    await owner.get(timeOffPath).expect(200, { timeOff: [] });
+    expect(await cancelledCustomers()).toEqual([]);
   });
 });
 

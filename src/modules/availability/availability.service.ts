@@ -55,7 +55,30 @@ export async function listTimeOff(ownerId: string) {
   return days.map(formatTimeOff);
 }
 
-/** Closes a local calendar date and cancels future confirmed appointments that start on it. */
+// The preview and the write must agree on which bookings belong to the local date.
+function confirmedOnDate(business: { id: string; timeZone: string }, date: string) {
+  return Prisma.sql`
+    business_id = ${business.id}::uuid AND status = 'CONFIRMED'
+    AND (starts_at AT TIME ZONE ${business.timeZone})::date = ${date}::date
+  `;
+}
+
+/** Let the owner identify earlier bookings that the business could not serve. */
+export async function reviewTimeOff(ownerId: string, date: string) {
+  const business = await getBusiness(ownerId);
+  if (date !== todayIn(business.timeZone)) {
+    throw new AppError(400, "Review is available only for today in the business time zone");
+  }
+
+  return prisma.$queryRaw<{ id: string; customerName: string; startsAt: Date; endsAt: Date }[]>`
+    SELECT id, customer_name AS "customerName", starts_at AS "startsAt", ends_at AS "endsAt"
+    FROM appointments
+    WHERE ${confirmedOnDate(business, date)} AND starts_at <= now()
+    ORDER BY starts_at
+  `;
+}
+
+/** Close the day and cancel future bookings plus any earlier ones the owner selected. */
 export async function createTimeOff(ownerId: string, input: CreateTimeOffInput) {
   const business = await getBusiness(ownerId);
 
@@ -76,18 +99,28 @@ export async function createTimeOff(ownerId: string, input: CreateTimeOffInput) 
         select: timeOffFields,
       });
 
-      // Convert each appointment's start to the business's time zone before
-      // comparing dates. Keep past and in-progress appointments as they are.
-      const cancelledAppointments = await tx.$executeRaw`
+      const day = confirmedOnDate(business, input.date);
+      const cancelBookings = Prisma.sql`
         UPDATE appointments
-        SET status = 'CANCELLED', cancelled_at = now(), updated_at = now()
-        WHERE business_id = ${business.id}::uuid
-          AND status = 'CONFIRMED'
-          AND starts_at > now()
-          AND (starts_at AT TIME ZONE ${business.timeZone})::date = ${input.date}::date
+        SET status = 'CANCELLED', cancellation_reason = 'BUSINESS_CLOSED',
+            cancelled_at = now(), updated_at = now()
+        WHERE ${day}
       `;
+      const ids = input.cancelAppointmentIds;
+      if (ids.length > 0) {
+        // Recheck eligibility during the write. A stale selection rolls back the whole closure.
+        const selectedIds = Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`));
+        const selected = await tx.$executeRaw`
+          ${cancelBookings} AND starts_at <= now() AND id IN (${selectedIds})
+        `;
+        if (selected !== ids.length) {
+          throw new AppError(409, "Review today's confirmed appointments and try again");
+        }
+      }
 
-      return { timeOff: formatTimeOff(timeOff), cancelledAppointments };
+      const future = await tx.$executeRaw`${cancelBookings} AND starts_at > now()`;
+
+      return { timeOff: formatTimeOff(timeOff), cancelledAppointments: future + ids.length };
     });
   } catch (error) {
     // P2002 = this business already has that date.

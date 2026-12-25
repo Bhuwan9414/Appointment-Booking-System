@@ -474,3 +474,5 @@ flowchart TD
 Keep the feature-based modular monolith simple. Do not introduce a repository layer, dependency injection framework, microservices or additional design patterns unless there is a practical reason.
 
 **Next implementation step:** Initialize the Node.js and TypeScript project, configure the compiler, install the initial dependencies and create a basic Express server. Understand each configuration before moving on.
+
+POSTGRES_HOST_PORT=5433

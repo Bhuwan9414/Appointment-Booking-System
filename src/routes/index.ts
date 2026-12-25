@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { appointmentRoutes } from "../modules/appointments/appointment.routes.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import { availabilityRoutes } from "../modules/availability/availability.routes.js";
 import { businessRoutes } from "../modules/businesses/business.routes.js";
@@ -13,4 +14,5 @@ export const router = Router();
 router.use("/auth", authRoutes);
 router.use("/businesses", businessRoutes);
 router.use("/businesses/me/services", serviceRoutes);
+router.use("/businesses/me/appointments", appointmentRoutes);
 router.use("/businesses/me", availabilityRoutes); // /working-hours and /time-off

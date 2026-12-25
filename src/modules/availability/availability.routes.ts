@@ -14,6 +14,7 @@ availabilityRoutes
   .put(validateBody(workingHoursSchema), controller.setWorkingHours);
 
 // Time off is a full-day exception to the weekly schedule.
+availabilityRoutes.get("/time-off/review", requireAuth, controller.reviewTimeOff);
 availabilityRoutes
   .route("/time-off")
   .all(requireAuth)

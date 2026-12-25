@@ -36,7 +36,9 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 | GET | `{{baseUrl}}/api/businesses/me/working-hours` | None | `access_token` | `200` |
 | PUT | `{{baseUrl}}/api/businesses/me/working-hours` | `workingHours` | `access_token` | `200` |
 | GET | `{{baseUrl}}/api/businesses/me/time-off` | None | `access_token` | `200` |
-| POST | `{{baseUrl}}/api/businesses/me/time-off` | `date`, optional `reason` | `access_token` | `201` |
+| GET | `{{baseUrl}}/api/businesses/me/time-off/review?date={{date}}` | None | `access_token` | `200` |
+| POST | `{{baseUrl}}/api/businesses/me/time-off` | `date`, optional `reason` and `cancelAppointmentIds` | `access_token` | `201` |
+| PATCH | `{{baseUrl}}/api/businesses/me/appointments/{{appointmentId}}/status` | `status` | `access_token` | `200` |
 | DELETE | `{{baseUrl}}/api/businesses/me/time-off/{{timeOffId}}` | None | `access_token` | `204` |
 
 ### Health
@@ -210,6 +212,23 @@ Send the whole week to `PUT {{baseUrl}}/api/businesses/me/working-hours`. This r
 
 The `200 OK` response contains the saved `workingHours` sorted by weekday. `GET` on the same URL returns the same shape. Changing the hours does not affect existing appointments.
 
+### Review earlier appointments before closing today
+
+Set `date` to today's date in the business time zone (`YYYY-MM-DD`). Send `GET {{baseUrl}}/api/businesses/me/time-off/review?date={{date}}` with **Body → none**. The response lists this owner's confirmed appointments that have started today, including any still in progress. Times are UTC. A different date returns `400`.
+
+```json
+{
+  "appointments": [
+    {
+      "id": "987b21c2-d268-4177-9284-df65cb397001",
+      "customerName": "Priya Sharma",
+      "startsAt": "2027-01-26T04:30:00.000Z",
+      "endsAt": "2027-01-26T05:00:00.000Z"
+    }
+  ]
+}
+```
+
 ### Add a day off
 
 Send this JSON to `POST {{baseUrl}}/api/businesses/me/time-off`. `reason` is optional, up to 200 characters.
@@ -218,7 +237,17 @@ Send this JSON to `POST {{baseUrl}}/api/businesses/me/time-off`. `reason` is opt
 { "date": "2027-01-26", "reason": "Republic Day" }
 ```
 
-**This also cancels every confirmed appointment on that date that has not started yet.** Customers are not notified yet. The `201 Created` response says how many were cancelled.
+**Future confirmed appointments on that local date are cancelled automatically.** If the business closed earlier today, include only the IDs from the review that the business could not serve. Replace the example date and ID with today's local date and a real ID.
+
+```json
+{
+  "date": "2027-01-26",
+  "reason": "Salon closed for repairs",
+  "cancelAppointmentIds": ["987b21c2-d268-4177-9284-df65cb397001"]
+}
+```
+
+Omitting the list preserves all earlier and ongoing appointments. Each cancellation records `BUSINESS_CLOSED`. The response counts both automatic and selected cancellations. Customers are not notified yet.
 
 ```json
 {
@@ -231,13 +260,36 @@ Send this JSON to `POST {{baseUrl}}/api/businesses/me/time-off`. `reason` is opt
 }
 ```
 
-A past date returns `400`. A date that is already marked returns `409`.
+A past date or duplicate IDs return `400`. A duplicate closure or an ineligible selection returns `409` and rolls back the entire request. Refresh the review before retrying.
 
 ### List or remove days off
 
 `GET {{baseUrl}}/api/businesses/me/time-off` returns a `timeOff` array sorted by date. `DELETE {{baseUrl}}/api/businesses/me/time-off/{{timeOffId}}` reopens the day and returns `204 No Content`. Appointments cancelled earlier stay cancelled.
 
-All five endpoints require a valid access cookie (`401`) and an existing business profile (`404`). An invalid body or malformed ID returns `400`. Removing an unknown day off or one belonging to another business returns `404`.
+### Record attendance
+
+After the scheduled end, send `PATCH {{baseUrl}}/api/businesses/me/appointments/{{appointmentId}}/status` with the appointment ID from the review. Use `NO_SHOW` when the business was open and the customer missed the appointment. Use `COMPLETED` when the customer was served.
+
+```json
+{ "status": "NO_SHOW" }
+```
+
+Example `200 OK` response
+
+```json
+{
+  "appointment": {
+    "id": "987b21c2-d268-4177-9284-df65cb397001",
+    "status": "NO_SHOW",
+    "noShowAt": "2027-01-26T05:10:00.000Z",
+    "completedAt": null
+  }
+}
+```
+
+Only confirmed appointments can receive an outcome. Early or repeated updates return `409`. Unknown appointments and appointments belonging to another owner return `404`.
+
+All owner scheduling endpoints require a valid access cookie (`401`) and an existing business profile (`404`). An invalid body or malformed ID returns `400`. Removing an unknown day off or one belonging to another business returns `404`.
 
 ## Common errors
 

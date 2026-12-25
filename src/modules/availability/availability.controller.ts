@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+  reviewTimeOffSchema,
   timeOffParams,
   type CreateTimeOffInput,
   type WorkingHoursInput,
@@ -23,6 +24,12 @@ export async function setWorkingHours(req: Request, res: Response) {
 export async function listTimeOff(req: Request, res: Response) {
   const timeOff = await availability.listTimeOff(req.ownerId as string);
   res.json({ timeOff });
+}
+
+export async function reviewTimeOff(req: Request, res: Response) {
+  const { date } = reviewTimeOffSchema.parse(req.query);
+  const appointments = await availability.reviewTimeOff(req.ownerId as string, date);
+  res.json({ appointments });
 }
 
 export async function createTimeOff(req: Request, res: Response) {
