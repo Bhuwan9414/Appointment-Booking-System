@@ -1,4 +1,4 @@
-module.exports = {
+const shared = {
   testEnvironment: "node",
   roots: ["<rootDir>/tests"],
   // Run tests as ES modules, like the app itself. Prisma's generated client
@@ -10,8 +10,18 @@ module.exports = {
   },
   // Lets "./file.js" imports find "./file.ts".
   moduleNameMapper: { "^(\\.{1,2}/.*)\\.js$": "$1" },
-  // Once before all tests: create and migrate the test database.
-  globalSetup: "<rootDir>/tests/setup/global-setup.ts",
-  // Before each test file: point the app at the test database.
-  setupFiles: ["<rootDir>/tests/setup/use-test-database.ts"],
+};
+
+module.exports = {
+  // Only integration tests need PostgreSQL.
+  projects: [
+    { ...shared, displayName: "unit", testMatch: ["<rootDir>/tests/unit/**/*.test.ts"] },
+    {
+      ...shared,
+      displayName: "integration",
+      testMatch: ["<rootDir>/tests/integration/**/*.test.ts"],
+      globalSetup: "<rootDir>/tests/setup/global-setup.ts",
+      setupFiles: ["<rootDir>/tests/setup/use-test-database.ts"],
+    },
+  ],
 };

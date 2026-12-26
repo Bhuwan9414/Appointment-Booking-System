@@ -5,6 +5,10 @@ import * as controller from "./availability.controller.js";
 import { createTimeOffSchema, workingHoursSchema } from "./availability.schema.js";
 
 export const availabilityRoutes = Router();
+export const publicAvailabilityRoutes = Router();
+
+// Customers can check a booking link without an owner account.
+publicAvailabilityRoutes.get("/:slug/availability", controller.listSlots);
 
 // Mounted under /api/businesses/me. PUT replaces the entire weekly schedule.
 availabilityRoutes

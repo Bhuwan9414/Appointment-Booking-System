@@ -1,13 +1,23 @@
 import type { Request, Response } from "express";
 import {
+  availabilityParams,
+  availabilityQuery,
   reviewTimeOffSchema,
   timeOffParams,
   type CreateTimeOffInput,
   type WorkingHoursInput,
 } from "./availability.schema.js";
 import * as availability from "./availability.service.js";
+import { getAvailableSlots } from "./public-availability.service.js";
 
-// requireAuth supplies ownerId for every route here.
+export async function listSlots(req: Request, res: Response) {
+  const { slug } = availabilityParams.parse(req.params);
+  const { serviceId, date } = availabilityQuery.parse(req.query);
+  const result = await getAvailableSlots(slug, serviceId, date);
+  res.json(result);
+}
+
+// requireAuth supplies ownerId for the owner routes below.
 export async function getWorkingHours(req: Request, res: Response) {
   const workingHours = await availability.getWorkingHours(req.ownerId as string);
   res.json({ workingHours });

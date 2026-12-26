@@ -13,6 +13,7 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 | Method | Postman URL | Body | Cookie required | Success |
 | --- | --- | --- | --- | --- |
 | GET | `{{baseUrl}}/health` | None | None | `200` |
+| GET | `{{baseUrl}}/api/public/businesses/{{slug}}/availability?serviceId={{serviceId}}&date={{date}}` | None | None | `200` |
 | POST | `{{baseUrl}}/api/auth/register` | `name`, `email`, `password` | None | `201` |
 | POST | `{{baseUrl}}/api/auth/login` | `email`, `password` | None | `200` |
 | GET | `{{baseUrl}}/api/auth/me` | None | `access_token` | `200` |
@@ -50,6 +51,30 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
   "status": "ok"
 }
 ```
+
+### Check available appointment times
+
+Use **GET** with **No Auth** and **Body → none**. For a local test, copy the slug from your business profile and the ID of an active service from the owner services list. Pick an open date in the business's time zone.
+
+```http
+GET {{baseUrl}}/api/public/businesses/{{slug}}/availability?serviceId={{serviceId}}&date=2030-01-07
+```
+
+Suppose a salon opens Monday from 10:00 to 12:00, has an 11:00–11:30 appointment, and the customer wants a 45-minute service. The response is `200 OK` with the following starts.
+
+```json
+{
+  "date": "2030-01-07",
+  "timeZone": "Asia/Kolkata",
+  "slots": ["2030-01-07T10:00:00+05:30", "2030-01-07T10:15:00+05:30"]
+}
+```
+
+Starts are spaced every 15 minutes from opening. Each timestamp includes its UTC offset so repeated times during daylight-saving changes stay distinct. Checking availability does not reserve a slot.
+
+- `200` with `"slots": []` means the day is closed, has passed, or has no remaining time that fits the service.
+- `400` means the slug, service UUID or calendar date (`YYYY-MM-DD`) is invalid.
+- `404` means the business or service is unknown, the service belongs to another business, or it is inactive.
 
 ### Register an owner
 

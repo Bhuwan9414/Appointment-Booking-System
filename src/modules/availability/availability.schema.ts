@@ -1,6 +1,17 @@
 import { z } from "zod";
 import { toMinutes } from "../../utils/time.js";
 
+export const availabilityParams = z.object({
+  slug: z
+    .string()
+    .max(100)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+});
+export const availabilityQuery = z.strictObject({
+  serviceId: z.uuid(),
+  date: z.iso.date().refine((date) => !date.startsWith("0000-"), "Enter a valid calendar year"),
+});
+
 const openingTime = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour time, such as 09:00");
