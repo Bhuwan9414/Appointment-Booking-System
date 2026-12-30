@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Salon booking preview</title>
+    <meta
+      name="claude:search"
+      content="Clickable preview of a salon appointment booking website. Pick a service, day and time, enter contact details and get a confirmation, then switch to the owner's view to see the appointment, mark attendance or close a day. Marigold and maroon salon styling, sample data only. Also called a booking page mock-up, prototype or scheduling app demo."
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;500;700&display=swap"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #22070f);
+        --ink: light-dark(#3d0c1c, #ffeedd);
+        --soft: light-dark(#7a4a58, #d9b0b4);
+        --line: light-dark(#ecd9dc, #57253a);
+        --card: light-dark(#fff4d9, #360f1d);
+        --sun: #f7b21b;
+        --wine: #4b0f24;
+        --pink: light-dark(#c81d56, #ff7ba3);
+        --on: light-dark(#fff, #22070f);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          17px/1.5 Mukta,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: "Baloo 2", Mukta, sans-serif;
+        line-height: 1.08;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(36px, 7vw, 52px);
+        font-weight: 800;
+      }
+      h2 {
+        font-size: 25px;
+        margin-bottom: 14px;
+      }
+      h3 {
+        font-size: 20px;
+      }
+      p {
+        margin: 0;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        min-height: 44px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--pink);
+        outline-offset: 2px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .wrap {
+        max-width: 1120px;
+        margin: auto;
+        padding-inline: 20px;
+      }
+      nav {
+        background: var(--wine);
+        color: #ffeedd;
+      }
+      nav .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        align-items: center;
+        padding-block: 8px;
+      }
+      nav span {
+        font-size: 15px;
+        margin-right: auto;
+      }
+      nav button {
+        border: 0;
+        border-radius: 99px;
+        padding: 4px 18px;
+        background: none;
+        font-weight: 700;
+      }
+      nav button[aria-pressed="true"] {
+        background: var(--sun);
+        color: var(--wine);
+      }
+      header {
+        background: var(--sun);
+        color: var(--wine);
+        overflow: hidden;
+      }
+      header .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: end;
+        gap: 16px;
+      }
+      header .txt {
+        padding-block: 36px;
+        align-self: center;
+      }
+      header p {
+        margin-top: 10px;
+        max-width: 34ch;
+        font-size: 18px;
+      }
+      header svg {
+        display: block;
+        overflow: visible;
+        width: 100%;
+        max-height: 270px;
+      }
+      main {
+        padding-block: 34px 60px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 44px;
+        align-items: start;
+      }
+      section {
+        margin-bottom: 38px;
+      }
+      .svc {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .pick {
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        background: none;
+        padding: 10px 14px;
+        text-align: left;
+      }
+      .pick:hover:not(:disabled) {
+        border-color: var(--sun);
+      }
+      .pick[aria-pressed="true"] {
+        background: var(--wine);
+        border-color: var(--sun);
+        color: #ffeedd;
+      }
+      .pick b {
+        display: block;
+      }
+      .pick:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+      .days {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 4px 4px 10px;
+        margin-inline: -4px;
+      }
+      .days .pick {
+        flex: 0 0 78px;
+        text-align: center;
+        padding: 8px 4px;
+        line-height: 1.25;
+        font-size: 15px;
+      }
+      .days b {
+        font:
+          700 25px/1.1 "Baloo 2",
+          sans-serif;
+      }
+      .slots {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+        gap: 8px;
+        margin: 6px 0 18px;
+      }
+      .slots .pick {
+        text-align: center;
+        padding: 6px;
+        font-weight: 500;
+      }
+      label {
+        display: block;
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+      label small {
+        font-weight: 400;
+        color: var(--soft);
+        font-size: 15px;
+      }
+      input[type="text"],
+      input[type="email"],
+      input[type="tel"] {
+        display: block;
+        width: 100%;
+        height: 48px;
+        border: 2px solid var(--line);
+        border-radius: 10px;
+        background: var(--bg);
+        padding: 0 14px;
+        font-weight: 400;
+        margin-top: 4px;
+      }
+      .sum {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 22px;
+        position: sticky;
+        top: 16px;
+      }
+      dl {
+        margin: 14px 0;
+        display: grid;
+        gap: 10px;
+      }
+      dt {
+        font-size: 15px;
+        color: var(--soft);
+      }
+      dd {
+        margin: 0;
+        font-weight: 700;
+      }
+      .go {
+        width: 100%;
+        border: 0;
+        border-radius: 12px;
+        background: var(--pink);
+        color: var(--on);
+        font-weight: 700;
+        font-size: 18px;
+        min-height: 52px;
+      }
+      .go:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .try {
+        display: flex;
+        gap: 10px;
+        font-weight: 400;
+        font-size: 15px;
+        margin: 16px 0 0;
+        color: var(--soft);
+      }
+      .try input {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        accent-color: var(--pink);
+      }
+      .msg {
+        color: var(--pink);
+        font-weight: 700;
+        margin-bottom: 14px;
+      }
+      .muted {
+        color: var(--soft);
+      }
+      .note {
+        font-size: 15px;
+        color: var(--soft);
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+      .done {
+        max-width: 560px;
+        margin: auto;
+        background: var(--card);
+        border-radius: 20px;
+        overflow: hidden;
+      }
+      .done > div {
+        padding: 26px;
+      }
+      .done .top {
+        background: var(--sun);
+        color: var(--wine);
+      }
+      .done .top p {
+        margin-top: 8px;
+      }
+      .done h2 {
+        font-size: 36px;
+        margin: 0;
+      }
+      .line {
+        border: 2px solid var(--line);
+        background: none;
+        border-radius: 10px;
+        padding: 4px 14px;
+        font-weight: 700;
+      }
+      .line:hover {
+        border-color: var(--sun);
+      }
+      .appt {
+        display: grid;
+        grid-template-columns: 92px minmax(0, 1fr) auto;
+        gap: 6px 16px;
+        align-items: center;
+        padding: 14px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .appt time {
+        font:
+          700 20px/1.1 "Baloo 2",
+          sans-serif;
+      }
+      .appt.off :is(time, b) {
+        text-decoration: line-through;
+        opacity: 0.65;
+      }
+      .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 0;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        margin: 14px 0;
+      }
+      @media (max-width: 820px) {
+        .cols {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        .sum {
+          position: static;
+        }
+      }
+      @media (max-width: 520px) {
+        header .wrap {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        header .txt {
+          padding-bottom: 8px;
+        }
+        header svg {
+          max-height: 180px;
+        }
+        .svc {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .appt {
+          grid-template-columns: 82px minmax(0, 1fr);
+        }
+        .acts {
+          grid-column: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav>
+      <div class="wrap">
+        <span>Preview with sample data</span><button id="v-customer">Customer</button
+        ><button id="v-owner">Owner</button>
+      </div>
+    </nav>
+
+    <div id="customer">
+      <header>
+        <div class="wrap">
+          <div class="txt">
+            <h1>Bhuwan Salon</h1>
+            <p>Choose a service and a time. No account needed.</p>
+          </div>
+          <svg
+            viewBox="0 0 480 270"
+            role="img"
+            aria-label="A barber's chair in front of a round mirror"
+          >
+            <path d="M0 270V120Q240 20 480 120V270Z" fill="#ffc94d" />
+            <rect x="-2000" y="236" width="4480" height="36" fill="#c81d56" />
+            <circle cx="330" cy="108" r="82" fill="#4b0f24" />
+            <circle cx="330" cy="108" r="71" fill="#ffeecb" />
+            <path
+              d="M283 142L357 54M306 160L386 68"
+              stroke="#fff"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+            <path d="M262 206H462V220H262Z" fill="#7d1c3a" />
+            <path d="M406 206v-44h20v44zM411 162v-16h10v16z" fill="#c81d56" />
+            <path d="M438 206v-30h14v30z" fill="#fff4d9" />
+            <ellipse cx="150" cy="246" rx="82" ry="10" fill="#8d0f3b" />
+            <path d="M140 186h22v52h-22z" fill="#d9c9c4" />
+            <path d="M152 186h10v52h-10z" fill="#a48f8d" />
+            <path d="M104 236h94q0-12-20-12h-54q-20 0-20 12z" fill="#ffeecb" />
+            <rect x="104" y="40" width="58" height="34" rx="14" fill="#7d1c3a" />
+            <path d="M126 72h14v12h-14z" fill="#d9c9c4" />
+            <path d="M92 96q0-16 16-16h48q16 0 16 16v72H92z" fill="#4b0f24" />
+            <path d="M154 80q18 0 18 16v72h-16z" fill="#350817" />
+            <rect x="88" y="160" width="124" height="30" rx="13" fill="#7d1c3a" />
+            <path d="M88 176h124q0 14-13 14H101q-13 0-13-14z" fill="#5d1229" />
+            <path d="M160 128h50q9 0 9 8t-9 8h-50z" fill="#ffeecb" />
+            <path d="M196 144h8v18h-8z" fill="#d9c9c4" />
+            <path d="M200 188l24 34h26v8h-32l-28-42z" fill="#d9c9c4" />
+          </svg>
+        </div>
+      </header>
+      <main class="wrap">
+        <div id="flow" class="cols">
+          <div>
+            <section>
+              <h2>Service</h2>
+              <div id="svc" class="svc"></div>
+            </section>
+            <section>
+              <h2>Day</h2>
+              <div id="days" class="days"></div>
+            </section>
+            <section>
+              <h2>Time</h2>
+              <p id="msg" class="msg" role="alert" hidden></p>
+              <div id="slots"></div>
+            </section>
+            <form id="form">
+              <h2>Your details</h2>
+              <label
+                >Name<input type="text" id="name" autocomplete="name" maxlength="100" required
+              /></label>
+              <label
+                >Email <small>for your confirmation</small
+                ><input type="email" id="email" autocomplete="email" required
+              /></label>
+              <label
+                >Phone <small>optional</small><input type="tel" id="phone" autocomplete="tel"
+              /></label>
+            </form>
+          </div>
+          <aside class="sum">
+            <h3>Your appointment</h3>
+            <dl id="sum"></dl>
+            <button class="go" id="book" form="form">Book appointment</button>
+            <label class="try"
+              ><input type="checkbox" id="race" /><span
+                >Preview only: another customer takes this time first</span
+              ></label
+            >
+          </aside>
+        </div>
+        <div id="done" class="done" tabindex="-1" hidden></div>
+      </main>
+    </div>
+
+    <div id="owner" hidden>
+      <main class="wrap">
+        <div class="bar">
+          <h1>Appointments</h1>
+          <span class="muted">Bhuwan Salon</span>
+        </div>
+        <div id="odays" class="days"></div>
+        <div class="cols">
+          <section><div id="agenda"></div></section>
+          <aside class="sum">
+            <h3>Services</h3>
+            <div id="osvc" style="margin: 8px 0 20px"></div>
+            <h3>Working hours</h3>
+            <div style="margin-top: 8px">
+              <div class="row"><span>Monday to Saturday</span><b>10:00–18:00</b></div>
+              <div class="row"><span>Sunday</span><b>Closed</b></div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+    <div class="wrap" style="padding-bottom: 30px">
+      <p class="note">
+        Names, services and bookings here are samples. Nothing is sent or saved to your backend.
+      </p>
+    </div>
+
+    <script>
+      {
+        const $ = (i) => document.getElementById(i),
+          esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+        const SV = [
+            ["Haircut", 45],
+            ["Beard trim", 15],
+            ["Haircut and beard", 60],
+            ["Head massage", 30],
+          ],
+          OPEN = 600,
+          CLOSE = 1080;
+        // The salon's own clock decides what "today" and "past" mean, as in the backend.
+        const now = () => {
+          const p = Object.fromEntries(
+            new Intl.DateTimeFormat("en", {
+              timeZone: "Asia/Kolkata",
+              hourCycle: "h23",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+              .formatToParts(new Date())
+              .map((x) => [x.type, x.value]),
+          );
+          return { day: `${p.year}-${p.month}-${p.day}`, min: p.hour * 60 + +p.minute };
+        };
+        const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+        const fmt = (d, o) =>
+          new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...o }).format(new Date(d));
+        const long = (d) => fmt(d, { weekday: "long", day: "numeric", month: "long" }),
+          hm = (m) => `${String((m / 60) | 0).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+        const sunday = (d) => new Date(d).getUTCDay() === 0,
+          past = (d, m) => {
+            const n = now();
+            return d < n.day || (d === n.day && m <= n.min);
+          };
+        const today = now().day;
+        const seed = () => {
+          const out = [],
+            who = [
+              "Asha Verma",
+              "Rohan Mehta",
+              "Neha Joshi",
+              "Imran Khan",
+              "Kavya Rao",
+              "Dev Patel",
+            ],
+            at = [
+              [630, 0],
+              [690, 1],
+              [780, 2],
+              [900, 3],
+              [975, 0],
+            ];
+          for (let i = -2; i < 9; i++) {
+            const d = add(today, i);
+            if (!sunday(d))
+              at.forEach(([s, v], k) => {
+                if ((k + i + 9) % 4)
+                  out.push({
+                    id: out.length + 1,
+                    d,
+                    s,
+                    v,
+                    e: s + SV[v][1],
+                    name: who[(k + i * 2 + 12) % 6],
+                    st: "CONFIRMED",
+                  });
+              });
+          }
+          return out;
+        };
+        let S = {
+          view: "customer",
+          v: 0,
+          d: null,
+          s: null,
+          od: today,
+          off: [],
+          bk: seed(),
+          f: {},
+          done: null,
+          msg: "",
+        };
+        const closed = (d) => sunday(d) || S.off.includes(d);
+        const free = (d, v) => {
+          const r = [];
+          if (closed(d)) return r;
+          for (let s = OPEN; s + SV[v][1] <= CLOSE; s += 15)
+            if (
+              !past(d, s - 1) &&
+              !S.bk.some((b) => b.d === d && b.st !== "CANCELLED" && s < b.e && s + SV[v][1] > b.s)
+            )
+              r.push(s);
+          return r;
+        };
+        const firstDay = () => {
+          for (let i = 0; i < 14; i++) if (free(add(today, i), S.v).length) return add(today, i);
+          return today;
+        };
+        const dayBtn = (d, id, on, dis, sub) =>
+          `<button class="pick" id="${id}-${d}" data-d="${d}" aria-pressed="${on}" ${dis ? "disabled" : ""}>${d === today ? "Today" : fmt(d, { weekday: "short" })}<b>${+d.slice(8)}</b>${sub}</button>`;
+        const list = (a, n) => Array.from({ length: n }, (_, i) => add(today, a + i));
+        function draw() {
+          const keep = document.activeElement?.id,
+            sl = ["days", "odays"].map((i) => $(i).scrollLeft);
+          for (const v of ["customer", "owner"]) {
+            $(v).hidden = S.view !== v;
+            $("v-" + v).setAttribute("aria-pressed", S.view === v);
+          }
+          S.d ??= firstDay();
+          const fs = free(S.d, S.v);
+          if (S.s !== null && !fs.includes(S.s)) S.s = null;
+          $("svc").innerHTML = SV.map(
+            ([n, m], i) =>
+              `<button class="pick" id="s-${i}" data-v="${i}" aria-pressed="${S.v === i}"><b>${n}</b>${m} minutes</button>`,
+          ).join("");
+          $("days").innerHTML = list(0, 14)
+            .map((d) => {
+              const n = free(d, S.v).length;
+              return dayBtn(
+                d,
+                "d",
+                S.d === d,
+                !n,
+                closed(d) ? "Closed" : n ? fmt(d, { month: "short" }) : "Full",
+              );
+            })
+            .join("");
+          $("slots").innerHTML = fs.length
+            ? [
+                ["Morning", 0, 720],
+                ["Afternoon", 720, 1440],
+              ]
+                .map(([t, a, b]) => {
+                  const x = fs.filter((s) => s >= a && s < b);
+                  return x.length
+                    ? `<p class="muted">${t}</p><div class="slots">${x.map((s) => `<button class="pick" id="t-${s}" data-s="${s}" aria-pressed="${S.s === s}">${hm(s)}</button>`).join("")}</div>`
+                    : "";
+                })
+                .join("")
+            : '<p class="muted">No times left on this day. Choose another day.</p>';
+          $("msg").hidden = !S.msg;
+          $("msg").textContent = S.msg;
+          $("sum").innerHTML = [
+            ["Service", `${SV[S.v][0]}, ${SV[S.v][1]} minutes`],
+            ["Day", long(S.d)],
+            ["Time", S.s === null ? "Choose a time" : `${hm(S.s)}–${hm(S.s + SV[S.v][1])}`],
+          ]
+            .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`)
+            .join("");
+          $("book").disabled = S.s === null;
+          const b = S.bk.find((x) => x.id === S.done);
+          $("flow").hidden = !!b;
+          $("done").hidden = !b;
+          if (b)
+            $("done").innerHTML =
+              `<div class="top"><h2>You're booked</h2><p>See you soon, ${esc(b.name)}.</p></div><div><dl><div><dt>Service</dt><dd>${SV[b.v][0]}</dd></div><div><dt>When</dt><dd>${long(b.d)}, ${hm(b.s)}–${hm(b.e)}</dd></div><div><dt>Confirmation goes to</dt><dd style="overflow-wrap:anywhere">${esc(b.email)}</dd></div></dl><div class="acts"><button class="line" id="again">Book another</button><button class="line" id="see">See it as the owner</button></div></div>`;
+          $("odays").innerHTML = list(-2, 16)
+            .map((d) => {
+              const n = S.bk.filter((x) => x.d === d && x.st !== "CANCELLED").length;
+              return dayBtn(d, "o", S.od === d, false, closed(d) ? "Closed" : n + " booked");
+            })
+            .join("");
+          const day = S.bk.filter((x) => x.d === S.od).sort((a, b) => a.s - b.s),
+            off = S.off.includes(S.od),
+            L = { COMPLETED: "Completed", NO_SHOW: "No-show", CANCELLED: "Cancelled" };
+          $("agenda").innerHTML =
+            `<div class="bar"><h2 style="margin:0">${long(S.od)}</h2>${off ? '<button class="line" id="reopen">Reopen day</button>' : !sunday(S.od) && S.od >= today ? '<button class="line" id="close">Close this day</button>' : ""}</div>${off ? '<p class="muted">Day off. Upcoming appointments were cancelled, and reopening does not restore them.</p>' : ""}` +
+            (day
+              .map(
+                (b) =>
+                  `<div class="appt ${b.st === "CANCELLED" ? "off" : ""}"><time>${hm(b.s)}</time><div><b>${esc(b.name)}</b><div class="muted">${SV[b.v][0]}, until ${hm(b.e)}</div></div><div class="acts">${b.st !== "CONFIRMED" ? L[b.st] : past(b.d, b.e) ? `<button class="line" id="c-${b.id}" data-b="${b.id}" data-st="COMPLETED">Completed</button><button class="line" id="n-${b.id}" data-b="${b.id}" data-st="NO_SHOW">No-show</button>` : past(b.d, b.s) ? "In progress" : `<button class="line" id="x-${b.id}" data-b="${b.id}" data-st="CANCELLED">Cancel</button>`}</div></div>`,
+              )
+              .join("") || '<p class="muted">No appointments on this day.</p>');
+          $("osvc").innerHTML = SV.map(
+            ([n, m]) => `<div class="row"><span>${n}</span><b>${m} min</b></div>`,
+          ).join("");
+          ["days", "odays"].forEach((i, k) => ($(i).scrollLeft = sl[k]));
+          if (keep) $(keep)?.focus({ preventScroll: true });
+          globalThis.claude?.hot?.snapshot(() => S);
+        }
+        document.addEventListener("click", (e) => {
+          const t = e.target.closest("button");
+          if (!t || t.id === "book") return;
+          const x = t.dataset;
+          if (t.id.startsWith("v-")) S.view = t.id.slice(2);
+          else if (x.v) {
+            S.v = +x.v;
+            S.msg = "";
+            if (!free(S.d, S.v).length) S.d = firstDay();
+          } else if (x.s) {
+            S.s = +x.s;
+            S.msg = "";
+          } else if (x.b) S.bk.find((b) => b.id === +x.b).st = x.st;
+          else if (x.d) {
+            if (t.id[0] === "o") S.od = x.d;
+            else {
+              S.d = x.d;
+              S.s = null;
+              S.msg = "";
+            }
+          } else if (t.id === "close") {
+            S.off.push(S.od);
+            S.bk.forEach((b) => {
+              if (b.d === S.od && b.st === "CONFIRMED" && !past(b.d, b.s)) b.st = "CANCELLED";
+            });
+          } else if (t.id === "reopen") S.off = S.off.filter((d) => d !== S.od);
+          else if (t.id === "again") {
+            S.done = null;
+            S.s = null;
+          } else if (t.id === "see") {
+            S.od = S.bk.find((b) => b.id === S.done).d;
+            S.view = "owner";
+          }
+          draw();
+          if (t.id === "see") $("o-" + S.od).scrollIntoView({ block: "nearest", inline: "center" });
+        });
+        $("form").addEventListener("input", (e) => {
+          S.f[e.target.id] = e.target.value;
+        });
+        $("form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = $("name").value.trim();
+          if (!name) {
+            $("name").value = "";
+            $("form").reportValidity();
+            return;
+          }
+          if (S.s === null || !free(S.d, S.v).includes(S.s)) {
+            S.msg = "That time is no longer available. Please choose another.";
+            draw();
+            return;
+          }
+          const b = {
+            id: S.bk.length + 1,
+            d: S.d,
+            s: S.s,
+            v: S.v,
+            e: S.s + SV[S.v][1],
+            st: "CONFIRMED",
+            name,
+            email: $("email").value,
+          };
+          if ($("race").checked) {
+            S.bk.push({ ...b, name: "Meera Nair", email: "" });
+            $("race").checked = false;
+            S.s = null;
+            S.msg =
+              "Someone just booked that time. Please choose another; your details are still filled in.";
+            draw();
+            $("msg").scrollIntoView({ block: "center" });
+            return;
+          }
+          S.bk.push(b);
+          S.done = b.id;
+          S.s = null;
+          S.f = {};
+          e.target.reset();
+          draw();
+          $("done").focus({ preventScroll: true });
+          $("done").scrollIntoView({ block: "center" });
+        });
+        const start = (d) => {
+          if (d?.bk) S = d;
+          for (const k in S.f) if ($(k)) $(k).value = S.f[k];
+          draw();
+        };
+        draw();
+        globalThis.claude?.hot?.ready?.(start);
+      }
+    </script>
+  </body>
+</html>

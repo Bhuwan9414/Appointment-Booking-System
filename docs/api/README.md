@@ -13,6 +13,7 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 | Method | Postman URL | Body | Cookie required | Success |
 | --- | --- | --- | --- | --- |
 | GET | `{{baseUrl}}/health` | None | None | `200` |
+| GET | `{{baseUrl}}/api/public/businesses/{{slug}}` | None | None | `200` |
 | GET | `{{baseUrl}}/api/public/businesses/{{slug}}/availability?serviceId={{serviceId}}&date={{date}}` | None | None | `200` |
 | POST | `{{baseUrl}}/api/auth/register` | `name`, `email`, `password` | None | `201` |
 | POST | `{{baseUrl}}/api/auth/login` | `email`, `password` | None | `200` |
@@ -51,6 +52,23 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
   "status": "ok"
 }
 ```
+
+### Open a business's booking page
+
+Send `GET {{baseUrl}}/api/public/businesses/{{slug}}` with **No Auth** and **Body → none**. It returns `200 OK` with the business and its active services sorted by name. Use a service's `id` as `serviceId` when checking available times.
+
+```json
+{
+  "business": { "name": "Priya Salon", "slug": "priya-salon", "timeZone": "Asia/Kolkata" },
+  "services": [
+    { "id": "20c9ebf0-50ab-4099-82b3-f54f88a55927", "name": "Haircut", "durationMinutes": 30 }
+  ]
+}
+```
+
+- `"services": []` means the business has no active services.
+- `400` means the slug format is invalid.
+- `404` means no business uses that slug.
 
 ### Check available appointment times
 

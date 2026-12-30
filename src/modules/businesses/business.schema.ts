@@ -19,6 +19,8 @@ const timeZone = z
     }
   }, "Enter a valid IANA time zone, such as Asia/Kolkata");
 
+export const businessParams = z.object({ slug });
+
 export const createBusinessSchema = z.strictObject({ name, slug, timeZone });
 
 // Reject attempts to change the booking slug or supply another owner's ID.

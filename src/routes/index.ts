@@ -5,7 +5,7 @@ import {
   availabilityRoutes,
   publicAvailabilityRoutes,
 } from "../modules/availability/availability.routes.js";
-import { businessRoutes } from "../modules/businesses/business.routes.js";
+import { businessRoutes, publicBusinessRoutes } from "../modules/businesses/business.routes.js";
 import { serviceRoutes } from "../modules/services/service.routes.js";
 
 /**
@@ -15,6 +15,7 @@ import { serviceRoutes } from "../modules/services/service.routes.js";
 export const router = Router();
 
 router.use("/auth", authRoutes);
+router.use("/public/businesses", publicBusinessRoutes);
 router.use("/public/businesses", publicAvailabilityRoutes);
 router.use("/businesses", businessRoutes);
 router.use("/businesses/me/services", serviceRoutes);

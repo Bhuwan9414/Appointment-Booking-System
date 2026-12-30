@@ -34,6 +34,28 @@ export async function getBusiness(ownerId: string) {
   return business;
 }
 
+/** Returns what a customer sees on the booking page. Owner details are never included. */
+export async function getPublicBusiness(slug: string) {
+  const found = await prisma.business.findUnique({
+    where: { slug },
+    select: {
+      name: true,
+      slug: true,
+      timeZone: true,
+      // Customers can only book active services.
+      services: {
+        where: { isActive: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        select: { id: true, name: true, durationMinutes: true },
+      },
+    },
+  });
+  if (!found) throw new AppError(404, "Business not found");
+
+  const { services, ...business } = found;
+  return { business, services };
+}
+
 export async function updateBusiness(ownerId: string, input: UpdateBusinessInput) {
   // Apply only the supplied settings. The original slug stays on the profile.
   const data: Prisma.BusinessUpdateInput = {};

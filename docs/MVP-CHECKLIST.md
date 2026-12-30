@@ -1,6 +1,6 @@
 # Appointment Booking System MVP checklist
 
-**Current milestone — customer booking.** The public availability endpoint is ready. Next, let customers find the business and its active services by slug. Keep request examples in the [API guide](api/README.md).
+**Current milestone — customer booking.** Customers can look up a business, its active services and available times. Next, let them create a booking. Keep request examples in the [API guide](api/README.md).
 
 ## Already implemented
 
@@ -25,7 +25,7 @@
 
 ## 2. Let customers book without an account
 
-- [ ] Look up a public business by slug and list only its active services.
+- [x] Look up a public business by slug and list only its active services.
 - [x] Return available starts for a service and date. Test that responses exclude owner and customer private data.
 - [ ] Validate customer contact details and the chosen start. Derive the end time from the saved service duration.
 - [ ] Recheck the service, schedule, time off and conflicts when saving. Coordinate concurrent schedule changes and booking requests.
