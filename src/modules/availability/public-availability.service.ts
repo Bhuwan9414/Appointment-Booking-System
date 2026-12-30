@@ -2,8 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { prisma } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
 import { calculateAvailableSlots } from "./available-slots.js";
-// import { log } from "console";
-// import { appointmentParams } from "../appointments/appointment.schema.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 
 const START_INTERVAL_MINUTES = 15;
 const MINUTE_MS = 60_000;
@@ -28,13 +27,24 @@ function workingBoundary(
 }
 
 export async function getAvailableSlots(slug: string, serviceId: string, date: string) {
+  const { timeZone, starts } = await getDailyAvailability(prisma, slug, serviceId, date);
+  const slots = starts.map((start) =>
+    start.toString({ timeZoneName: "never", smallestUnit: "second" }),
+  );
+  return { date, timeZone, slots };
+}
+
+// Use the same rules when displaying slots and when rechecking them inside a booking transaction.
+export async function getDailyAvailability(
+  db: Prisma.TransactionClient,
+  slug: string,
+  serviceId: string,
+  date: string,
+) {
   const day = Temporal.PlainDate.from(date);
   // Prisma represents a date-only column at UTC midnight. It is just a calendar label.
-  // console.log(slug)
-  // console.log(day);
-  
   const calendarDate = new Date(date);
-  const service = await prisma.service.findFirst({
+  const service = await db.service.findFirst({
     where: { id: serviceId, isActive: true, business: { slug } },
     select: {
       durationMinutes: true,
@@ -52,22 +62,20 @@ export async function getAvailableSlots(slug: string, serviceId: string, date: s
       },
     },
   });
-  // console.log(service);
-  
   if (!service) throw new AppError(404, "Service not available for this business");
 
   const { business, durationMinutes } = service;
   const { timeZone } = business;
   const [hours] = business.workingHours;
-  if (!hours || business.timeOff.length > 0) return { date, timeZone, slots: [] };
+  const empty = { timeZone, durationMinutes, starts: [] };
+  if (!hours || business.timeOff.length > 0) return empty;
 
   const opening = workingBoundary(day, hours.opensAtMinutes, timeZone, false);
   const closing = workingBoundary(day, hours.closesAtMinutes, timeZone, true);
-  if (closing.epochMilliseconds <= Date.now()) return { date, timeZone, slots: [] };
-  // console.log(opening);
+  if (closing.epochMilliseconds <= Date.now()) return empty;
 
   // Every service shares the same chair. Include bookings that started before opening.
-  const bookings = await prisma.appointment.findMany({
+  const bookings = await db.appointment.findMany({
     where: {
       businessId: business.id,
       status: { not: "CANCELLED" },
@@ -77,12 +85,9 @@ export async function getAvailableSlots(slug: string, serviceId: string, date: s
     select: { startsAt: true, endsAt: true },
   });
 
-  // console.log(bookings);
-  
-
   // Use opening as minute zero. Elapsed minutes keep repeated local hours distinct.
   const minutesFromOpening = (ms: number) => (ms - opening.epochMilliseconds) / MINUTE_MS;
-  const starts = calculateAvailableSlots({
+  const minutes = calculateAvailableSlots({
     opensAtMinutes: 0,
     closesAtMinutes: minutesFromOpening(closing.epochMilliseconds),
     durationMinutes,
@@ -92,14 +97,11 @@ export async function getAvailableSlots(slug: string, serviceId: string, date: s
       end: minutesFromOpening(booking.endsAt.getTime()),
     })),
   });
-  
 
   // Filter after calculating so today's remaining starts stay aligned with opening.
   const now = minutesFromOpening(Date.now());
-  const slots = starts
+  const starts = minutes
     .filter((start) => start >= now)
-    .map((start) =>
-      opening.add({ minutes: start }).toString({ timeZoneName: "never", smallestUnit: "second" }),
-    );
-  return { date, timeZone, slots };
+    .map((start) => opening.add({ minutes: start }));
+  return { timeZone, durationMinutes, starts };
 }

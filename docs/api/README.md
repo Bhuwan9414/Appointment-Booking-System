@@ -15,6 +15,7 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 | GET | `{{baseUrl}}/health` | None | None | `200` |
 | GET | `{{baseUrl}}/api/public/businesses/{{slug}}` | None | None | `200` |
 | GET | `{{baseUrl}}/api/public/businesses/{{slug}}/availability?serviceId={{serviceId}}&date={{date}}` | None | None | `200` |
+| POST | `{{baseUrl}}/api/public/businesses/{{slug}}/appointments` | Service, start, contact details and request UUID | None | `201` or `200` on retry |
 | POST | `{{baseUrl}}/api/auth/register` | `name`, `email`, `password` | None | `201` |
 | POST | `{{baseUrl}}/api/auth/login` | `email`, `password` | None | `200` |
 | GET | `{{baseUrl}}/api/auth/me` | None | `access_token` | `200` |
@@ -93,6 +94,42 @@ Starts are spaced every 15 minutes from opening. Each timestamp includes its UTC
 - `200` with `"slots": []` means the day is closed, has passed, or has no remaining time that fits the service.
 - `400` means the slug, service UUID or calendar date (`YYYY-MM-DD`) is invalid.
 - `404` means the business or service is unknown, the service belongs to another business, or it is inactive.
+
+### Confirm a customer booking
+
+Send `POST {{baseUrl}}/api/public/businesses/{{slug}}/appointments` with **No Auth** and **Body → raw → JSON**. Copy the active service ID and one full start timestamp from the availability request. The server calculates the end using the current service duration.
+
+```json
+{
+  "serviceId": "20c9ebf0-50ab-4099-82b3-f54f88a55927",
+  "startsAt": "2030-01-07T10:00:00+05:30",
+  "customerName": "Priya Sharma",
+  "customerEmail": "priya@example.com",
+  "customerPhone": "+91 98765 43210",
+  "idempotencyKey": "f4c75590-9b21-43db-b59e-29d3ee1363ad"
+}
+```
+
+Use a name of 1–100 characters and a valid email. Phone is optional. If supplied, include 7–15 digits. Send the start with seconds and its UTC offset or `Z`. Generate a fresh UUID for each new booking attempt and save it before sending.
+
+Example `201 Created` for a 30-minute service. The confirmation uses UTC. The start below is the same instant as 10 AM in India.
+
+```json
+{
+  "appointment": {
+    "id": "b4607446-c66c-47c5-aaac-5f313daae924",
+    "serviceId": "20c9ebf0-50ab-4099-82b3-f54f88a55927",
+    "startsAt": "2030-01-07T04:30:00.000Z",
+    "endsAt": "2030-01-07T05:00:00.000Z",
+    "status": "CONFIRMED"
+  }
+}
+```
+
+- **Lost the response?** Send the same body again, including the same `idempotencyKey`. A matching retry returns `200 OK` with the original appointment ID and its current status. In Postman, keep the UUID fixed across retries.
+- **Changed the details?** Reusing a saved key for different details returns `409`. Use a new key for a new booking.
+- **Slot unavailable?** A taken, past, closed or off-schedule start returns `409`. Refresh availability and let the customer choose again.
+- Invalid fields or a missing key return `400`. An unknown business or unavailable service returns `404`.
 
 ### Register an owner
 

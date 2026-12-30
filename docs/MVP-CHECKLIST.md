@@ -1,6 +1,6 @@
 # Appointment Booking System MVP checklist
 
-**Current milestone — customer booking.** Customers can look up a business, its active services and available times. Next, let them create a booking. Keep request examples in the [API guide](api/README.md).
+**Current milestone — customer booking.** Customers can check times and confirm an appointment. Next, verify the flow in Postman and add the owner's appointment list. Keep request examples in the [API guide](api/README.md).
 
 ## Already implemented
 
@@ -27,10 +27,10 @@
 
 - [x] Look up a public business by slug and list only its active services.
 - [x] Return available starts for a service and date. Test that responses exclude owner and customer private data.
-- [ ] Validate customer contact details and the chosen start. Derive the end time from the saved service duration.
-- [ ] Recheck the service, schedule, time off and conflicts when saving. Coordinate concurrent schedule changes and booking requests.
-- [ ] Translate a PostgreSQL overlap rejection into a clear conflict response. Test two simultaneous requests for the same slot.
-- [ ] Use the existing idempotency key to return the original booking on retry. Reject the same key with different booking details.
+- [x] Validate customer contact details and the chosen start. Derive the end time from the saved service duration.
+- [x] Recheck the service, schedule, time off and conflicts when saving. Coordinate concurrent schedule changes and booking requests.
+- [x] Translate a PostgreSQL overlap rejection into a clear conflict response. Test two simultaneous requests for the same slot.
+- [x] Use the existing idempotency key to return the original booking on retry. Reject the same key with different booking details.
 - [ ] Document the public endpoints and verify the whole flow in Postman.
 
 **Check:** Two customers compete for one slot. Exactly one booking succeeds. Retrying the successful request returns the same appointment ID.

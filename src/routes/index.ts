@@ -1,5 +1,8 @@
 import { Router } from "express";
-import { appointmentRoutes } from "../modules/appointments/appointment.routes.js";
+import {
+  appointmentRoutes,
+  publicAppointmentRoutes,
+} from "../modules/appointments/appointment.routes.js";
 import { authRoutes } from "../modules/auth/auth.routes.js";
 import {
   availabilityRoutes,
@@ -17,6 +20,7 @@ export const router = Router();
 router.use("/auth", authRoutes);
 router.use("/public/businesses", publicBusinessRoutes);
 router.use("/public/businesses", publicAvailabilityRoutes);
+router.use("/public/businesses", publicAppointmentRoutes);
 router.use("/businesses", businessRoutes);
 router.use("/businesses/me/services", serviceRoutes);
 router.use("/businesses/me/appointments", appointmentRoutes);

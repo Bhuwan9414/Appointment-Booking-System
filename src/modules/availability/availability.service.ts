@@ -90,6 +90,8 @@ export async function createTimeOff(ownerId: string, input: CreateTimeOffInput) 
   try {
     // Save the day off and cancel affected appointments in the same transaction.
     return await prisma.$transaction(async (tx) => {
+      // A closure and a new booking must see each other's committed changes.
+      await tx.$queryRaw`SELECT id FROM businesses WHERE id = ${business.id}::uuid FOR UPDATE`;
       const timeOff = await tx.timeOff.create({
         data: {
           businessId: business.id,
