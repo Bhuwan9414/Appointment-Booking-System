@@ -4,10 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Salon booking preview</title>
-    <meta
-      name="claude:search"
-      content="Clickable preview of a salon appointment booking website. Pick a service, day and time, enter contact details and get a confirmation, then switch to the owner's view to see the appointment, mark attendance or close a day. Marigold and maroon salon styling, sample data only. Also called a booking page mock-up, prototype or scheduling app demo."
-    />
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Mukta:wght@400;500;700&display=swap"
@@ -197,13 +193,13 @@
           700 25px/1.1 "Baloo 2",
           sans-serif;
       }
-      .slots {
+      #slots:has(.pick) {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
         gap: 8px;
         margin: 6px 0 18px;
       }
-      .slots .pick {
+      #slots .pick {
         text-align: center;
         padding: 6px;
         font-weight: 500;
@@ -265,19 +261,9 @@
         opacity: 0.45;
         cursor: not-allowed;
       }
-      .try {
-        display: flex;
-        gap: 10px;
-        font-weight: 400;
-        font-size: 15px;
-        margin: 16px 0 0;
-        color: var(--soft);
-      }
-      .try input {
-        width: 20px;
-        height: 20px;
-        flex: none;
-        accent-color: var(--pink);
+      #booking-error,
+      .sum .note {
+        margin-top: 14px;
       }
       .msg {
         color: var(--pink);
@@ -395,8 +381,9 @@
   <body>
     <nav>
       <div class="wrap">
-        <span>Preview with sample data</span><button id="v-customer">Customer</button
-        ><button id="v-owner">Owner</button>
+        <span>Local booking preview</span>
+        <button id="v-customer">Customer</button>
+        <button id="v-owner">Owner demo</button>
       </div>
     </nav>
 
@@ -404,7 +391,7 @@
       <header>
         <div class="wrap">
           <div class="txt">
-            <h1>Bhuwan Salon</h1>
+            <h1 id="salon">Book an appointment</h1>
             <p>Choose a service and a time. No account needed.</p>
           </div>
           <svg
@@ -442,8 +429,10 @@
         </div>
       </header>
       <main class="wrap">
-        <div id="flow" class="cols">
-          <div>
+        <p id="load" role="status"></p>
+        <button id="reload" class="line" hidden>Try again</button>
+        <div id="flow" class="cols" hidden>
+          <div id="choices">
             <section>
               <h2>Service</h2>
               <div id="svc" class="svc"></div>
@@ -454,8 +443,10 @@
             </section>
             <section>
               <h2>Time</h2>
+              <p id="zone" class="muted"></p>
               <p id="msg" class="msg" role="alert" hidden></p>
-              <div id="slots"></div>
+              <div id="slots" aria-live="polite"></div>
+              <button id="retry-slots" class="line" hidden>Refresh times</button>
             </section>
             <form id="form">
               <h2>Your details</h2>
@@ -463,23 +454,20 @@
                 >Name<input type="text" id="name" autocomplete="name" maxlength="100" required
               /></label>
               <label
-                >Email <small>for your confirmation</small
-                ><input type="email" id="email" autocomplete="email" required
+                >Email <input type="email" id="email" maxlength="254" autocomplete="email" required
               /></label>
               <label
-                >Phone <small>optional</small><input type="tel" id="phone" autocomplete="tel"
+                >Phone <small>optional</small
+                ><input type="tel" id="phone" maxlength="30" autocomplete="tel"
               /></label>
             </form>
           </div>
           <aside class="sum">
             <h3>Your appointment</h3>
             <dl id="sum"></dl>
-            <button class="go" id="book" form="form">Book appointment</button>
-            <label class="try"
-              ><input type="checkbox" id="race" /><span
-                >Preview only: another customer takes this time first</span
-              ></label
-            >
+            <button class="go" id="book" form="form" disabled>Book appointment</button>
+            <p id="booking-error" class="msg" role="alert" hidden></p>
+            <p class="note">Bookings are saved in your development database.</p>
           </aside>
         </div>
         <div id="done" class="done" tabindex="-1" hidden></div>
@@ -490,7 +478,7 @@
       <main class="wrap">
         <div class="bar">
           <h1>Appointments</h1>
-          <span class="muted">Bhuwan Salon</span>
+          <span class="muted">Bhuwan Salon · Sample data only</span>
         </div>
         <div id="odays" class="days"></div>
         <div class="cols">
@@ -507,24 +495,253 @@
         </div>
       </main>
     </div>
-    <div class="wrap" style="padding-bottom: 30px">
-      <p class="note">
-        Names, services and bookings here are samples. Nothing is sent or saved to your backend.
-      </p>
-    </div>
-
     <script>
+      const $ = (id) => document.getElementById(id);
+      const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+      function showView(view) {
+        for (const tab of ["customer", "owner"]) {
+          $(tab).hidden = tab !== view;
+          $("v-" + tab).setAttribute("aria-pressed", tab === view);
+        }
+      }
+      $("v-customer").onclick = () => showView("customer");
+      $("v-owner").onclick = () => showView("owner");
+      showView("customer");
+
+      // Use the same public endpoints as Postman. Override the salon with ?slug=another-salon.
+      const slug = new URLSearchParams(location.search).get("slug") || "bhuwan-salon";
+      const api = "/api/public/businesses/" + encodeURIComponent(slug);
+      let service, date, timeZone, startsAt;
+      let availabilityRequest;
+      let pendingBooking = null;
+
+      function pick(container, value, label, onSelect) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "pick";
+        button.innerHTML = label;
+        button.value = value;
+        button.onclick = () => {
+          for (const option of container.querySelectorAll("button")) {
+            option.setAttribute("aria-pressed", option === button);
+          }
+          onSelect(value);
+        };
+        container.append(button);
+        return button;
+      }
+
+      async function loadSalon() {
+        $("load").textContent = "Loading services…";
+        $("reload").hidden = true;
+        try {
+          const response = await fetch(api);
+          const { business, services, error } = await response.json();
+          if (!response.ok) {
+            $("load").textContent = error.message + ". Check the business slug in the URL.";
+            $("reload").hidden = false;
+            return;
+          }
+          $("salon").textContent = business.name;
+          timeZone = business.timeZone;
+          $("zone").textContent = "Times shown in " + timeZone;
+          if (!services.length) {
+            $("load").textContent = "This business has no services available for booking.";
+            return;
+          }
+
+          for (const item of services) {
+            pick(
+              $("svc"),
+              item.id,
+              `<b>${esc(item.name)}</b>${item.durationMinutes} minutes`,
+              () => {
+                service = item;
+                loadSlots();
+              },
+            );
+          }
+
+          // Use the salon's calendar date even when the customer lives in a different zone.
+          const today = new Intl.DateTimeFormat("sv-SE", { timeZone }).format(new Date());
+          for (let i = 0; i < 14; i++) {
+            const day = new Date(Date.parse(today) + i * 86400000);
+            const isoDate = day.toISOString().slice(0, 10);
+            const weekday = i === 0 ? "Today" : formatDate(day, { weekday: "short" });
+            const label = `${weekday}<b>${day.getUTCDate()}</b>${formatDate(day, { month: "short" })}`;
+            pick($("days"), isoDate, label, (selected) => {
+              date = selected;
+              loadSlots();
+            });
+          }
+          $("load").hidden = true;
+          $("flow").hidden = false;
+          date = today;
+          $("days").firstElementChild.setAttribute("aria-pressed", "true");
+          $("svc").firstElementChild.click();
+        } catch {
+          $("load").textContent = "Couldn’t load this salon. Check your connection and try again.";
+          $("reload").hidden = false;
+        }
+      }
+
+      // Date-only labels have no offset. Appointment timestamps represent actual instants.
+      function formatDate(day, options = { weekday: "long", day: "numeric", month: "long" }) {
+        return new Date(day).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
+      }
+      function time(instant) {
+        return new Date(instant).toLocaleTimeString("en-GB", {
+          timeZone,
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+      function timeRange(start, end) {
+        return `${time(start)}–${time(end)}`;
+      }
+      function updateSummary() {
+        const end = startsAt ? Date.parse(startsAt) + service.durationMinutes * 60000 : null;
+        $("sum").innerHTML = `
+          <div><dt>Service</dt><dd>${esc(service.name)}, ${service.durationMinutes} minutes</dd></div>
+          <div><dt>Day</dt><dd>${formatDate(date)}</dd></div>
+          <div><dt>Time</dt><dd>${startsAt ? timeRange(startsAt, end) : "Choose a time"}</dd></div>`;
+        $("book").disabled = !startsAt;
+      }
+
+      async function loadSlots(message = "") {
+        // A slow response for a previous date must never replace the current slots.
+        availabilityRequest?.abort();
+        const request = new AbortController();
+        availabilityRequest = request;
+        startsAt = null;
+        updateSummary();
+        $("msg").textContent = message;
+        $("msg").hidden = !message;
+        $("slots").textContent = "Checking availability…";
+        $("retry-slots").hidden = true;
+        const query = new URLSearchParams({ serviceId: service.id, date });
+        try {
+          const response = await fetch(`${api}/availability?${query}`, { signal: request.signal });
+          const { slots, error } = await response.json();
+          if (request.signal.aborted) return;
+          if (!response.ok) {
+            $("slots").textContent = error.message;
+            $("retry-slots").hidden = false;
+            return;
+          }
+          $("slots").replaceChildren();
+          if (!slots.length) {
+            $("slots").textContent = "No times available. Choose another day.";
+            return;
+          }
+          for (const start of slots) {
+            // Keep the exact API timestamp with its offset for the booking request.
+            pick($("slots"), start, time(start), (selected) => {
+              startsAt = selected;
+              $("msg").hidden = true;
+              $("booking-error").hidden = true;
+              updateSummary();
+            });
+          }
+        } catch {
+          if (request.signal.aborted) return;
+          $("slots").textContent = "Couldn’t load times. Please try again.";
+          $("retry-slots").hidden = false;
+        }
+      }
+
+      function showConfirmation(appointment) {
+        const { id, status, startsAt, endsAt } = appointment;
+        $("flow").hidden = true;
+        $("done").hidden = false;
+        $("done").innerHTML = `
+          <div class="top"><h2>${status === "CONFIRMED" ? "You're booked" : esc(status)}</h2>
+          <p>${esc($("salon").textContent)}</p></div>
+          <div><dl>
+            <div><dt>Service</dt><dd>${esc(service.name)}</dd></div>
+            <div><dt>When</dt><dd>${formatDate(date)}, ${timeRange(startsAt, endsAt)} (${esc(timeZone)})</dd></div>
+            <div><dt>Appointment ID</dt><dd style="overflow-wrap:anywhere">${esc(id)}</dd></div>
+          </dl><button class="line" id="again">Book another</button></div>`;
+        $("again").onclick = () => {
+          $("form").reset();
+          $("done").hidden = true;
+          $("flow").hidden = false;
+          loadSlots();
+          $("svc").scrollIntoView({ block: "center" });
+        };
+        $("done").focus();
+      }
+
+      $("form").onsubmit = async (event) => {
+        event.preventDefault();
+        if (!startsAt || $("book").disabled) return;
+        const customerName = $("name").value.trim();
+        if (!customerName) {
+          $("name").value = "";
+          $("form").reportValidity();
+          return;
+        }
+
+        // If the response gets lost, retry with the exact same details and UUID.
+        const phone = $("phone").value.trim();
+        pendingBooking ??= {
+          serviceId: service.id,
+          startsAt,
+          customerName,
+          customerEmail: $("email").value.trim(),
+          ...(phone && { customerPhone: phone }),
+          idempotencyKey: crypto.randomUUID(),
+        };
+        $("choices").inert = true;
+        $("book").disabled = true;
+        $("book").textContent = "Booking…";
+        $("booking-error").hidden = true;
+        try {
+          const response = await fetch(api + "/appointments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(pendingBooking),
+            signal: AbortSignal.timeout(15000),
+          });
+          const { appointment, error } = await response.json();
+          if (response.status >= 500) throw new Error("Booking outcome unknown");
+          pendingBooking = null;
+          if (response.ok) {
+            showConfirmation(appointment);
+          } else if (response.status === 409) {
+            // Another customer may have booked since we displayed these times.
+            loadSlots(error.message + ". Please choose another time.");
+            $("msg").scrollIntoView({ block: "center" });
+          } else {
+            const detail = error.details?.[0];
+            $("booking-error").textContent = detail
+              ? `${detail.field}: ${detail.message}`
+              : error.message;
+            $("booking-error").hidden = false;
+          }
+        } catch {
+          $("booking-error").textContent =
+            "We couldn’t verify your booking. Retry to check the same request.";
+          $("booking-error").hidden = false;
+        } finally {
+          $("choices").inert = !!pendingBooking;
+          $("book").textContent = pendingBooking ? "Retry booking" : "Book appointment";
+          $("book").disabled = !startsAt;
+        }
+      };
+      $("reload").onclick = loadSalon;
+      $("retry-slots").onclick = () => loadSlots();
+      loadSalon();
+
+      // The owner API for listing appointments is still in progress. Keep this demo isolated.
       {
-        const $ = (i) => document.getElementById(i),
-          esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
         const SV = [
-            ["Haircut", 45],
-            ["Beard trim", 15],
-            ["Haircut and beard", 60],
-            ["Head massage", 30],
-          ],
-          OPEN = 600,
-          CLOSE = 1080;
+          ["Haircut", 45],
+          ["Beard trim", 15],
+          ["Haircut and beard", 60],
+          ["Head massage", 30],
+        ];
         // The salon's own clock decides what "today" and "past" mean, as in the backend.
         const now = () => {
           const p = Object.fromEntries(
@@ -588,92 +805,14 @@
           }
           return out;
         };
-        let S = {
-          view: "customer",
-          v: 0,
-          d: null,
-          s: null,
-          od: today,
-          off: [],
-          bk: seed(),
-          f: {},
-          done: null,
-          msg: "",
-        };
+        const S = { od: today, off: [], bk: seed() };
         const closed = (d) => sunday(d) || S.off.includes(d);
-        const free = (d, v) => {
-          const r = [];
-          if (closed(d)) return r;
-          for (let s = OPEN; s + SV[v][1] <= CLOSE; s += 15)
-            if (
-              !past(d, s - 1) &&
-              !S.bk.some((b) => b.d === d && b.st !== "CANCELLED" && s < b.e && s + SV[v][1] > b.s)
-            )
-              r.push(s);
-          return r;
-        };
-        const firstDay = () => {
-          for (let i = 0; i < 14; i++) if (free(add(today, i), S.v).length) return add(today, i);
-          return today;
-        };
         const dayBtn = (d, id, on, dis, sub) =>
           `<button class="pick" id="${id}-${d}" data-d="${d}" aria-pressed="${on}" ${dis ? "disabled" : ""}>${d === today ? "Today" : fmt(d, { weekday: "short" })}<b>${+d.slice(8)}</b>${sub}</button>`;
         const list = (a, n) => Array.from({ length: n }, (_, i) => add(today, a + i));
         function draw() {
-          const keep = document.activeElement?.id,
-            sl = ["days", "odays"].map((i) => $(i).scrollLeft);
-          for (const v of ["customer", "owner"]) {
-            $(v).hidden = S.view !== v;
-            $("v-" + v).setAttribute("aria-pressed", S.view === v);
-          }
-          S.d ??= firstDay();
-          const fs = free(S.d, S.v);
-          if (S.s !== null && !fs.includes(S.s)) S.s = null;
-          $("svc").innerHTML = SV.map(
-            ([n, m], i) =>
-              `<button class="pick" id="s-${i}" data-v="${i}" aria-pressed="${S.v === i}"><b>${n}</b>${m} minutes</button>`,
-          ).join("");
-          $("days").innerHTML = list(0, 14)
-            .map((d) => {
-              const n = free(d, S.v).length;
-              return dayBtn(
-                d,
-                "d",
-                S.d === d,
-                !n,
-                closed(d) ? "Closed" : n ? fmt(d, { month: "short" }) : "Full",
-              );
-            })
-            .join("");
-          $("slots").innerHTML = fs.length
-            ? [
-                ["Morning", 0, 720],
-                ["Afternoon", 720, 1440],
-              ]
-                .map(([t, a, b]) => {
-                  const x = fs.filter((s) => s >= a && s < b);
-                  return x.length
-                    ? `<p class="muted">${t}</p><div class="slots">${x.map((s) => `<button class="pick" id="t-${s}" data-s="${s}" aria-pressed="${S.s === s}">${hm(s)}</button>`).join("")}</div>`
-                    : "";
-                })
-                .join("")
-            : '<p class="muted">No times left on this day. Choose another day.</p>';
-          $("msg").hidden = !S.msg;
-          $("msg").textContent = S.msg;
-          $("sum").innerHTML = [
-            ["Service", `${SV[S.v][0]}, ${SV[S.v][1]} minutes`],
-            ["Day", long(S.d)],
-            ["Time", S.s === null ? "Choose a time" : `${hm(S.s)}–${hm(S.s + SV[S.v][1])}`],
-          ]
-            .map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`)
-            .join("");
-          $("book").disabled = S.s === null;
-          const b = S.bk.find((x) => x.id === S.done);
-          $("flow").hidden = !!b;
-          $("done").hidden = !b;
-          if (b)
-            $("done").innerHTML =
-              `<div class="top"><h2>You're booked</h2><p>See you soon, ${esc(b.name)}.</p></div><div><dl><div><dt>Service</dt><dd>${SV[b.v][0]}</dd></div><div><dt>When</dt><dd>${long(b.d)}, ${hm(b.s)}–${hm(b.e)}</dd></div><div><dt>Confirmation goes to</dt><dd style="overflow-wrap:anywhere">${esc(b.email)}</dd></div></dl><div class="acts"><button class="line" id="again">Book another</button><button class="line" id="see">See it as the owner</button></div></div>`;
+          const keep = document.activeElement?.id;
+          const scroll = $("odays").scrollLeft;
           $("odays").innerHTML = list(-2, 16)
             .map((d) => {
               const n = S.bk.filter((x) => x.d === d && x.st !== "CANCELLED").length;
@@ -694,98 +833,24 @@
           $("osvc").innerHTML = SV.map(
             ([n, m]) => `<div class="row"><span>${n}</span><b>${m} min</b></div>`,
           ).join("");
-          ["days", "odays"].forEach((i, k) => ($(i).scrollLeft = sl[k]));
+          $("odays").scrollLeft = scroll;
           if (keep) $(keep)?.focus({ preventScroll: true });
-          globalThis.claude?.hot?.snapshot(() => S);
         }
-        document.addEventListener("click", (e) => {
-          const t = e.target.closest("button");
-          if (!t || t.id === "book") return;
+        $("owner").addEventListener("click", (event) => {
+          const t = event.target.closest("button");
+          if (!t) return;
           const x = t.dataset;
-          if (t.id.startsWith("v-")) S.view = t.id.slice(2);
-          else if (x.v) {
-            S.v = +x.v;
-            S.msg = "";
-            if (!free(S.d, S.v).length) S.d = firstDay();
-          } else if (x.s) {
-            S.s = +x.s;
-            S.msg = "";
-          } else if (x.b) S.bk.find((b) => b.id === +x.b).st = x.st;
-          else if (x.d) {
-            if (t.id[0] === "o") S.od = x.d;
-            else {
-              S.d = x.d;
-              S.s = null;
-              S.msg = "";
-            }
-          } else if (t.id === "close") {
+          if (x.b) S.bk.find((b) => b.id === +x.b).st = x.st;
+          else if (x.d) S.od = x.d;
+          else if (t.id === "close") {
             S.off.push(S.od);
             S.bk.forEach((b) => {
               if (b.d === S.od && b.st === "CONFIRMED" && !past(b.d, b.s)) b.st = "CANCELLED";
             });
           } else if (t.id === "reopen") S.off = S.off.filter((d) => d !== S.od);
-          else if (t.id === "again") {
-            S.done = null;
-            S.s = null;
-          } else if (t.id === "see") {
-            S.od = S.bk.find((b) => b.id === S.done).d;
-            S.view = "owner";
-          }
           draw();
-          if (t.id === "see") $("o-" + S.od).scrollIntoView({ block: "nearest", inline: "center" });
         });
-        $("form").addEventListener("input", (e) => {
-          S.f[e.target.id] = e.target.value;
-        });
-        $("form").addEventListener("submit", (e) => {
-          e.preventDefault();
-          const name = $("name").value.trim();
-          if (!name) {
-            $("name").value = "";
-            $("form").reportValidity();
-            return;
-          }
-          if (S.s === null || !free(S.d, S.v).includes(S.s)) {
-            S.msg = "That time is no longer available. Please choose another.";
-            draw();
-            return;
-          }
-          const b = {
-            id: S.bk.length + 1,
-            d: S.d,
-            s: S.s,
-            v: S.v,
-            e: S.s + SV[S.v][1],
-            st: "CONFIRMED",
-            name,
-            email: $("email").value,
-          };
-          if ($("race").checked) {
-            S.bk.push({ ...b, name: "Meera Nair", email: "" });
-            $("race").checked = false;
-            S.s = null;
-            S.msg =
-              "Someone just booked that time. Please choose another; your details are still filled in.";
-            draw();
-            $("msg").scrollIntoView({ block: "center" });
-            return;
-          }
-          S.bk.push(b);
-          S.done = b.id;
-          S.s = null;
-          S.f = {};
-          e.target.reset();
-          draw();
-          $("done").focus({ preventScroll: true });
-          $("done").scrollIntoView({ block: "center" });
-        });
-        const start = (d) => {
-          if (d?.bk) S = d;
-          for (const k in S.f) if ($(k)) $(k).value = S.f[k];
-          draw();
-        };
         draw();
-        globalThis.claude?.hot?.ready?.(start);
       }
     </script>
   </body>

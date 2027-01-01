@@ -10,6 +10,8 @@ Use the [backend setup guide](../../SETUP.md) to start the API and prepare Postg
 
 ## Endpoints
 
+In development, open [the customer preview](http://localhost:3000/ui-preview.html) after starting `npm run dev`. It uses `bhuwan-salon` by default. To test another business, append `?slug=priya-salon` with its actual slug. Customer bookings are saved in the development database. The owner tab uses sample data.
+
 | Method | Postman URL | Body | Cookie required | Success |
 | --- | --- | --- | --- | --- |
 | GET | `{{baseUrl}}/health` | None | None | `200` |
